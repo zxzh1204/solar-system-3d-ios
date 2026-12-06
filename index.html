@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>太阳系 3D 交互观测台 · Solar System 3D Observatory</title>
+<style>
+:root{
+  --bg:#03060d; --panel:rgba(10,18,32,.78); --panel2:rgba(14,24,42,.9);
+  --line:rgba(120,170,230,.18); --line2:rgba(120,170,230,.35);
+  --txt:#e6eefb; --dim:#8fa3c0; --accent:#66d9ff; --accent2:#ffc46b;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+  font-family:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+#scene{position:fixed;inset:0;display:block;width:100%;height:100%}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+.lbl{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;
+  font-size:11px;letter-spacing:.5px;color:#cfe2ff;white-space:nowrap;
+  padding:2px 7px;border-radius:20px;background:rgba(6,12,24,.5);border:1px solid rgba(130,180,240,.16);
+  text-shadow:0 1px 4px #000;transition:opacity .2s,border-color .2s,color .2s}
+.lbl:hover{border-color:var(--accent);color:#fff}
+.lbl.moon{font-size:10px;color:#a7bdd8;background:rgba(6,12,24,.42);border-color:rgba(130,180,240,.1);padding:1px 5px}
+.lbl.sel{border-color:var(--accent2);color:var(--accent2);background:rgba(40,26,8,.6)}
+.lbl.hidden{opacity:0;pointer-events:none}
+
+.glass{background:var(--panel);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,.5)}
+#top{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:20;
+  display:flex;align-items:center;gap:14px;padding:9px 14px;white-space:nowrap}
+.brand{display:flex;flex-direction:column;line-height:1.25;padding-right:12px;border-right:1px solid var(--line)}
+.brand b{font-size:14px;letter-spacing:2px;background:linear-gradient(90deg,#9fe6ff,#ffd79a);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.brand span{font-size:9px;color:var(--dim);letter-spacing:1.4px;text-transform:uppercase}
+.datebox{display:flex;flex-direction:column;line-height:1.3;min-width:120px}
+.datebox small{font-size:9px;color:var(--dim);letter-spacing:1px}
+.datebox b{font-size:13px;font-variant-numeric:tabular-nums;letter-spacing:.5px;color:var(--accent)}
+.sep{width:1px;height:28px;background:var(--line)}
+.btn{background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--txt);
+  border-radius:8px;padding:6px 11px;font-size:11px;cursor:pointer;transition:.18s;font-family:inherit;white-space:nowrap}
+.btn:hover{background:rgba(102,217,255,.14);border-color:var(--line2)}
+.btn.on{background:rgba(102,217,255,.18);border-color:var(--accent);color:#c9f2ff}
+.btn.rec{background:rgba(255,72,72,.18);border-color:#ff6a6a;color:#ffbcbc}
+.btn svg{vertical-align:-2px;margin-right:4px}
+.speed{display:flex;flex-direction:column;gap:2px;min-width:150px}
+.speed label{font-size:9px;color:var(--dim);display:flex;justify-content:space-between}
+.speed label b{color:var(--accent2);font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;height:3px;border-radius:3px;
+  background:linear-gradient(90deg,var(--accent),rgba(120,170,230,.2));outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;
+  background:#dff4ff;border:2px solid var(--accent);box-shadow:0 0 8px rgba(102,217,255,.7);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#dff4ff;
+  border:2px solid var(--accent);cursor:pointer}
+
+#left{position:fixed;left:14px;top:50%;transform:translateY(-50%);z-index:20;width:158px;padding:10px}
+.ph{font-size:9px;color:var(--dim);letter-spacing:2px;padding:2px 6px 9px;text-transform:uppercase}
+.nav{display:flex;align-items:center;gap:9px;width:100%;padding:7px 8px;border-radius:8px;border:1px solid transparent;
+  background:transparent;color:var(--txt);cursor:pointer;text-align:left;font-family:inherit;font-size:12px;transition:.16s}
+.nav:hover{background:rgba(102,217,255,.09);border-color:var(--line)}
+.nav.on{background:rgba(102,217,255,.15);border-color:var(--line2)}
+.dot{width:13px;height:13px;border-radius:50%;flex:none;box-shadow:0 0 9px currentColor;background:currentColor}
+.nav small{display:block;font-size:9px;color:var(--dim);font-weight:400;margin-top:1px}
+.nav b{font-weight:500}
+#left .tip{font-size:9px;color:#6f829e;line-height:1.6;border-top:1px solid var(--line);margin-top:8px;padding:9px 6px 2px}
+
+#right{position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:20;width:246px;
+  max-height:calc(100vh - 130px);overflow:auto;padding:14px;scrollbar-width:thin;scrollbar-color:rgba(120,170,230,.3) transparent}
+#right.off{display:none}
+#right::-webkit-scrollbar{width:4px}#right::-webkit-scrollbar-thumb{background:rgba(120,170,230,.3);border-radius:4px}
+#infoHead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+#infoIcon{width:38px;height:38px;border-radius:50%;flex:none;background:#333;box-shadow:0 0 18px currentColor;
+  background-size:cover;background-position:center}
+#infoName{font-size:17px;letter-spacing:1px}
+#infoEn{font-size:9px;color:var(--dim);letter-spacing:1.4px;text-transform:uppercase;margin-top:2px}
+#infoTag{display:inline-block;font-size:9px;padding:2px 7px;border-radius:10px;border:1px solid var(--line2);
+  color:var(--accent);margin-bottom:9px}
+#infoDesc{font-size:11px;line-height:1.75;color:#b9cbe3;margin-bottom:11px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cell{background:rgba(255,255,255,.035);border:1px solid rgba(120,170,230,.1);border-radius:7px;padding:6px 7px}
+.cell small{display:block;font-size:9px;color:var(--dim);margin-bottom:2px}
+.cell b{font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;color:#dbe9fb}
+.moonHead{font-size:9px;color:var(--dim);letter-spacing:1.5px;border-top:1px solid var(--line);
+  margin:13px 0 7px;padding-top:10px;display:flex;justify-content:space-between}
+.moonItem{display:flex;align-items:center;gap:7px;font-size:10px;padding:4px 6px;border-radius:6px;
+  cursor:pointer;color:#b9cbe3;transition:.15s}
+.moonItem:hover{background:rgba(102,217,255,.1);color:#fff}
+.moonItem i{width:6px;height:6px;border-radius:50%;flex:none}
+.moonItem em{margin-left:auto;font-style:normal;color:#6f829e;font-size:9px}
+.note{font-size:9px;color:#6f829e;line-height:1.6;margin-top:11px;border-top:1px solid var(--line);padding-top:9px}
+
+#bottom{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:20;
+  display:flex;align-items:center;gap:9px;padding:9px 13px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 28px)}
+#bottom .grp{display:flex;align-items:center;gap:6px;padding-right:9px;border-right:1px solid var(--line)}
+#bottom .grp:last-child{border-right:0;padding-right:0}
+#bottom .sl{display:flex;flex-direction:column;gap:2px;width:88px}
+#bottom .sl label{font-size:9px;color:var(--dim);display:flex;justify-content:space-between}
+#bottom .sl label b{color:var(--accent2)}
+#hint{position:fixed;left:14px;bottom:14px;z-index:20;font-size:9px;color:#64789a;line-height:1.7;
+  background:rgba(4,9,18,.55);padding:8px 10px;border-radius:9px;border:1px solid rgba(120,170,230,.1)}
+#hint kbd{background:rgba(120,170,230,.14);border:1px solid var(--line);border-radius:3px;padding:0 4px;color:#a9c2e0}
+#toast{position:fixed;top:78px;left:50%;transform:translateX(-50%) translateY(-12px);z-index:40;
+  padding:8px 16px;border-radius:9px;font-size:12px;background:rgba(12,24,42,.94);
+  border:1px solid var(--line2);opacity:0;pointer-events:none;transition:.3s}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#loading{position:fixed;inset:0;z-index:100;background:#03060d;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:16px;transition:opacity .7s}
+#loading h1{font-size:19px;letter-spacing:5px;font-weight:400;
+  background:linear-gradient(90deg,#9fe6ff,#ffd79a);-webkit-background-clip:text;background-clip:text;color:transparent}
+#loading p{font-size:11px;color:var(--dim);letter-spacing:1px}
+.bar{width:220px;height:3px;background:rgba(120,170,230,.16);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#66d9ff,#ffc46b);transition:width .3s}
+#badge{position:fixed;right:14px;bottom:14px;z-index:10;pointer-events:none;font-size:9px;color:#5c708e;text-align:right;line-height:1.6}
+@media(max-width:1100px){#left{display:none}#right{width:220px}#hint{display:none}}
+@media(max-width:760px){#right{display:none}#top{gap:8px;padding:7px 9px;top:8px}
+  .brand,.datebox,.sep{display:none}#bottom{bottom:8px;gap:6px;padding:7px}#badge{display:none}
+  #bottom .grp:nth-child(3){display:none}}
+</style>
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="太阳系3D">
+<meta name="theme-color" content="#03060d">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" type="text/css" href="ios.css">
+<script type="text/javascript" src="ios-bridge.js"></script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="labels"></div>
+
+<div id="top" class="glass">
+  <div class="brand"><b>太阳系 3D 观测台</b><span>Interactive Solar System</span></div>
+  <div class="datebox"><small>模拟日期 · J2000 历元</small><b id="dateVal">—</b></div>
+  <div class="sep"></div>
+  <button class="btn" id="playBtn" title="空格">❚❚ 暂停</button>
+  <div class="speed"><label>时间流速 <b id="speedVal">—</b></label><input type="range" id="speed" min="0" max="100" value="48"></div>
+  <div class="sep"></div>
+  <button class="btn" id="resetBtn" title="R">⟲ 全景</button>
+  <button class="btn" id="tourBtn" title="依次聚焦太阳与八大行星，配合录制即可导出视频">▶ 巡览</button>
+  <button class="btn" id="recBtn" title="录制当前画面为 WebM 视频">● 录制</button>
+</div>
+
+<div id="left" class="glass">
+  <div class="ph">天体导航 / 点击聚焦</div>
+  <div id="navList"></div>
+  <div class="tip">拖拽旋转 · 滚轮缩放<br>右键平移 · 双击聚焦<br>数字键 0–8 快速跳转</div>
+</div>
+
+<div id="right" class="glass off">
+  <div id="infoHead"><div id="infoIcon"></div><div><div id="infoName">—</div><div id="infoEn">—</div></div></div>
+  <div id="infoTag">—</div>
+  <div id="infoDesc">—</div>
+  <div class="grid" id="infoGrid"></div>
+  <div id="moonSec"></div>
+  <div class="note" id="infoNote"></div>
+</div>
+
+<div id="bottom" class="glass">
+  <div class="grp">
+    <button class="btn on" data-t="orbits">轨道</button>
+    <button class="btn on" data-t="labels">名称</button>
+    <button class="btn on" data-t="moons">卫星</button>
+    <button class="btn on" data-t="allMoons">全部 456 颗</button>
+  </div>
+  <div class="grp">
+    <button class="btn on" data-t="stars">星空</button>
+    <button class="btn" data-t="grid">黄道网格</button>
+    <button class="btn" data-t="cruise">自动巡航</button>
+  </div>
+  <div class="grp">
+    <div class="sl"><label>天体尺寸 <b id="sizeVal">1.0×</b></label><input type="range" id="size" min="20" max="400" value="100"></div>
+    <div class="sl"><label>轨道压缩 <b id="orbitVal">0.45</b></label><input type="range" id="orbitExp" min="30" max="75" value="45"></div>
+  </div>
+</div>
+
+<div id="hint"><kbd>拖拽</kbd> 旋转视角　<kbd>滚轮</kbd> 放大 / 缩小　<kbd>单击</kbd> 选中天体<br><kbd>双击</kbd> 聚焦并跟随　<kbd>空格</kbd> 暂停　<kbd>R</kbd> 回到全景</div>
+<div id="badge">贴图：NASA/JPL · Galileo · Cassini · Voyager 2 · New Horizons 实测影像拼图（局部对比已增强）<br>形状：NASA 实测扁率 + 探测器实测三轴 · 太阳用 2K 影像原始橙红色 · 金星为雷达重建地表 · 海王星 Irwin 2024 真彩<br>轨道：J2000 近似开普勒根数 · 卫星统计：IAU 截至 2026-10 确认 456 颗</div>
+<div id="toast"></div>
+<div id="loading"><h1>正在构建太阳系</h1><div class="bar"><i id="loadBar"></i></div><p id="loadTxt">载入真实天体贴图…</p></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="textures.js"></script>
+<script src="astronomy.js"></script>
+<script>
+(function(){
+'use strict';
+/* ============================================================
+   太阳系 3D 交互观测台
+   - 行星：NASA/ESA 2K 全球影像；卫星：Galileo / Cassini / Voyager 2 / New Horizons 实测拼图
+   - 形状：NASA 实测扁率 + 探测器实测三轴；海王星按 Irwin 2024 (MNRAS) 真彩重定标
+   - J2000 近似开普勒轨道 + 真实轴倾角与自转周期
+   - 61 颗主要卫星（真实轨道参数）+ 395 颗已编目不规则卫星点云
+   ============================================================ */
+
+const ASTRO = window.SOLAR_ASTRO;
+const TEXFILE = {
+  sun:'2k_sun.jpg', mercury:'2k_mercury.jpg', venus:'2k_venus_surface.jpg',
+  earth:'2k_earth_daymap.jpg', clouds:'2k_earth_clouds.jpg', night:'2k_earth_nightmap.jpg',
+  mars:'2k_mars.jpg', jupiter:'2k_jupiter.jpg', saturn:'2k_saturn.jpg',
+  ring:'m_ring_saturn.png', uranus:'2k_uranus.jpg', neptune:'m_neptune_true.jpg',
+  moon:'2k_moon.jpg', stars:'2k_stars_milky_way.jpg'
+};
+/* 同一文件共用一张 Texture：为别名键建立映射 */
+const TEXALIAS={};
+Object.keys(ASTRO.TEXKEYS).forEach(k=>{
+  const f=ASTRO.TEXKEYS[k];let hit=null;
+  Object.keys(TEXFILE).forEach(x=>{if(TEXFILE[x]===f)hit=x;});
+  if(hit)TEXALIAS[k]=hit;
+  else if(TEXFILE[k]===undefined)TEXFILE[k]=f;
+});
+const PLANET_SRC={sun:'Solar System Scope 2K 太阳影像原始色（橙红，米粒组织与活动区可见；真实 1:1 白黄版见全要素版）',mercury:'MESSENGER 全球影像拼图',
+  venus:'麦哲伦号雷达测绘重建的地表反照率（可见光下真实外观是淡黄硫酸云顶）',earth:'NASA Blue Marble 2K',
+  mars:'Viking / MRO 全球影像拼图',jupiter:'Cassini / Voyager 全球影像拼图',
+  saturn:'Cassini 全球影像拼图',uranus:'Voyager 2 真彩全球拼图',
+  neptune:'Voyager 2 + HST/VLT · Irwin 2024 真彩重定标'};
+const TEX = {};
+const $ = s => document.querySelector(s);
+const $$ = s => Array.prototype.slice.call(document.querySelectorAll(s));
+const D2R = Math.PI/180;
+
+/* ---------- 天体数据（真实物理参数） ---------- */
+// a: 半长轴 AU, e: 偏心率, i: 轨道倾角°, node: 升交点黄经°, peri: 近日点幅角°,
+// M0: J2000 平近点角°, P: 公转周期(天), rot: 自转周期(小时, 负=逆行), tilt: 轴倾角°
+const PLANETS = [
+{id:'sun', name:'太阳', en:'Sun', type:'恒星', radius:696340, a:0, e:0, i:0, node:0, peri:0, M0:0,
+ P:0, rot:609.12, tilt:7.25, moons:0, tex:'sun', color:'#ffb347',
+ desc:'太阳系的唯一恒星，占系统总质量的 99.86%。核心每秒把约 6 亿吨氢聚变为氦，能量穿过辐射层与对流层抵达光球，再由日冕向外抛射。光球约 5,778 K，在太空中呈白黄色；橙红色是 SDO 极紫外伪彩。本模型观测比例下用 2K 太阳影像的原始橙红色，切到「完全真实 1:1」会还原为白平衡白黄色。它的引力支配着八大行星、数百颗卫星与无数小天体。',
+ mass:'1.989×10³⁰ kg', temp:'表面 5,500 ℃', dist:'—', extra:'光谱型 G2V'},
+{id:'mercury', name:'水星', en:'Mercury', type:'类地行星', radius:2439.7, a:0.387098, e:0.205630,
+ i:7.005, node:48.331, peri:29.124, M0:174.796, P:87.969, rot:1407.6, tilt:0.034, moons:0,
+ tex:'mercury', color:'#a89a8c',
+ desc:'离太阳最近、体积最小的行星，表面布满撞击坑，几乎没有大气。昼夜温差超过 600 ℃，两极永久阴影的陨石坑中藏有水冰。一个太阳日长达 176 个地球日。',
+ mass:'3.301×10²³ kg', temp:'−173 ~ 427 ℃', dist:'0.387 AU', extra:'无天然卫星'},
+{id:'venus', name:'金星', en:'Venus', type:'类地行星', radius:6051.8, a:0.723332, e:0.006772,
+ i:3.3946, node:76.680, peri:54.884, M0:50.115, P:224.701, rot:-5832.5, tilt:177.36, moons:0,
+ tex:'venus', color:'#e8c88f',
+ desc:'被 92 倍地球气压的二氧化碳大气与硫酸云笼罩，失控温室效应让地表高达 464 ℃，是太阳系最热的行星。自转方向与绝大多数行星相反，一天比一年还长。可见光下只能看到淡黄色硫酸云顶，本模型按公认外观使用云顶影像，而非麦哲伦号雷达伪彩地表。',
+ mass:'4.867×10²⁴ kg', temp:'464 ℃', dist:'0.723 AU', extra:'逆向自转'},
+{id:'earth', name:'地球', en:'Earth', type:'类地行星', radius:6371.0, a:1.000000, e:0.016709,
+ i:0.000, node:-11.26064, peri:114.207, M0:357.517, P:365.256, rot:23.934, tilt:23.44, moons:1,
+ tex:'earth', color:'#4a90d9',
+ desc:'目前唯一已知存在生命的行星。71% 的表面被液态水覆盖，氮氧大气与磁场共同抵御太阳风。月球以潮汐作用稳定了地轴倾角，让气候长期保持相对稳定。',
+ mass:'5.972×10²⁴ kg', temp:'平均 15 ℃', dist:'1.000 AU', extra:'1 颗天然卫星'},
+{id:'mars', name:'火星', en:'Mars', type:'类地行星', radius:3389.5, a:1.523679, e:0.093400,
+ i:1.850, node:49.558, peri:286.502, M0:19.373, P:686.980, rot:24.623, tilt:25.19, moons:2,
+ tex:'mars', color:'#c1502e',
+ desc:'氧化铁让表面呈现红色。拥有太阳系最高的火山奥林帕斯山（约 22 km）和最长的峡谷水手号谷。稀薄的二氧化碳大气下，极冠由水冰与干冰组成。',
+ mass:'6.417×10²³ kg', temp:'平均 −63 ℃', dist:'1.524 AU', extra:'2 颗小卫星'},
+{id:'jupiter', name:'木星', en:'Jupiter', type:'气态巨行星', radius:69911, a:5.2044, e:0.0489,
+ i:1.303, node:100.464, peri:273.867, M0:20.020, P:4332.59, rot:9.925, tilt:3.13, moons:115,
+ tex:'jupiter', color:'#d8a97b',
+ desc:'太阳系最大的行星，质量是其余七颗行星总和的 2.5 倍，9.9 小时的自转让它明显压扁（扁率 0.065）。氢氦大气中的大红斑是持续了至少三百年的巨型风暴。四颗伽利略卫星由伽利略于 1610 年发现，彻底改变了人类对宇宙的认知。',
+ mass:'1.898×10²⁷ kg', temp:'云顶 −145 ℃', dist:'5.204 AU', extra:'115 颗已确认卫星'},
+{id:'saturn', name:'土星', en:'Saturn', type:'气态巨行星', radius:58232, a:9.5826, e:0.0565,
+ i:2.485, node:113.665, peri:339.392, M0:317.020, P:10759.22, rot:10.656, tilt:26.73, moons:293,
+ tex:'saturn', color:'#e3cf9a',
+ desc:'以壮观的冰质环系统闻名，环主要由水冰颗粒组成，厚度往往不足百米，环缝结构按 Cassini 实测（含卡西尼缝）建模。平均密度小于水；9~10 小时的自转让它成为扁率最大的行星（0.098）。土卫六拥有稠密大气与液态甲烷湖，土卫二南极喷出的水羽暗示冰下存在液态海洋。',
+ mass:'5.683×10²⁶ kg', temp:'云顶 −178 ℃', dist:'9.583 AU', extra:'293 颗，太阳系最多'},
+{id:'uranus', name:'天王星', en:'Uranus', type:'冰巨行星', radius:25362, a:19.2184, e:0.0463,
+ i:0.773, node:74.006, peri:96.998, M0:142.2386, P:30688.5, rot:-17.24, tilt:97.77, moons:29,
+ tex:'uranus', color:'#9fdce0',
+ desc:'轴倾角高达 98°，几乎"躺着"绕太阳滚动，两极各经历长达 42 年的极昼与极夜。大气中的甲烷吸收红光，呈现淡青色。拥有 13 条暗淡窄环（ε 环最亮）和五颗主要冰卫星。',
+ mass:'8.681×10²⁵ kg', temp:'云顶 −224 ℃', dist:'19.22 AU', extra:'侧躺自转'},
+{id:'neptune', name:'海王星', en:'Neptune', type:'冰巨行星', radius:24622, a:30.110, e:0.009456,
+ i:1.770, node:131.784, peri:273.187, M0:256.228, P:60182, rot:16.11, tilt:28.32, moons:16,
+ tex:'neptune', color:'#8ec9d8',
+ desc:'最外侧的行星，先由数学预测再由望远镜发现。大气中有太阳系最猛烈的风，速度可超 2,000 km/h。海卫一以逆行轨道运行，很可能是被捕获的柯伊伯带天体。常见的深蓝色来自 Voyager 2 被拉伸增强的图像；牛津大学 Irwin 团队 2024 年按 HST/VLT 光谱重定标后确认其真实颜色与天王星相近、仅略偏蓝，本模型采用该真彩版本。',
+ mass:'1.024×10²⁶ kg', temp:'云顶 −214 ℃', dist:'30.11 AU', extra:'风速 > 2,000 km/h'}
+];
+
+/* ---------- 主要卫星（真实轨道半长轴 km / 半径 km / 周期 天） ---------- */
+// kind: rock / ice / sulfur / haze，仅在没有独立实拍拼图时用作回退色调
+const MOONS = {
+ earth:[['月球','Moon',384400,1737.4,27.3217,'#c9c6bf','rock']],
+ mars:[['火卫一','Phobos',9376,11.27,0.31891,'#8a7566','rock'],
+       ['火卫二','Deimos',23463,6.2,1.26244,'#9d8b78','rock']],
+ jupiter:[
+  ['木卫十六','Metis',128000,21.5,0.2948,'#9a8878','rock'],
+  ['木卫十五','Adrastea',129000,8.2,0.2983,'#8f8073','rock'],
+  ['木卫五','Amalthea',181400,83.5,0.4982,'#a5544a','rock'],
+  ['木卫十四','Thebe',221900,49.3,0.6745,'#9b8570','rock'],
+  ['木卫一','Io',421700,1821.6,1.7691,'#e8c33c','sulfur'],
+  ['木卫二','Europa',671034,1560.8,3.5512,'#e6dcc4','ice'],
+  ['木卫三','Ganymede',1070412,2634.1,7.1546,'#a89a88','ice'],
+  ['木卫四','Callisto',1882709,2410.3,16.689,'#6f675f','rock'],
+  ['木卫十三','Leda',11165000,10,240.9,'#8b8078','rock'],
+  ['木卫六','Himalia',11460000,85,250.56,'#9a8f84','rock'],
+  ['木卫十','Lysithea',11717000,18,259.2,'#8e837a','rock'],
+  ['木卫七','Elara',11741000,43,259.64,'#978b7f','rock'],
+  ['木卫十二','Ananke',21276000,14,629.8,'#8a7f77','rock'],
+  ['木卫十一','Carme',23404000,23,734.2,'#857a72','rock'],
+  ['木卫八','Pasiphae',23624000,30,743.6,'#8d8279','rock'],
+  ['木卫九','Sinope',23939000,19,758.9,'#91867c','rock']],
+ saturn:[
+  ['土卫十八','Pan',133580,14.1,0.575,'#d8cbb0','ice'],
+  ['土卫十五','Atlas',137670,15.1,0.602,'#d5c8ad','ice'],
+  ['土卫十六','Prometheus',139380,43.1,0.613,'#c9bda6','ice'],
+  ['土卫十七','Pandora',141720,40.6,0.629,'#cdc1aa','ice'],
+  ['土卫十一','Epimetheus',151410,56.7,0.694,'#c3b7a0','ice'],
+  ['土卫十','Janus',151460,89.5,0.694,'#c7bba3','ice'],
+  ['土卫一','Mimas',185539,198.2,0.942,'#cfc6b4','ice'],
+  ['土卫二','Enceladus',237948,252.1,1.370,'#f2f5f4','ice'],
+  ['土卫三','Tethys',294619,531.1,1.888,'#ded9c8','ice'],
+  ['土卫四','Dione',377396,561.4,2.737,'#c9c6bb','ice'],
+  ['土卫五','Rhea',527108,763.8,4.518,'#c2beb2','ice'],
+  ['土卫六','Titan',1221870,2574.7,15.945,'#d99a3c','haze'],
+  ['土卫七','Hyperion',1481010,135,21.276,'#a89a85','rock'],
+  ['土卫八','Iapetus',3560840,734.5,79.32,'#9c8d78','ice'],
+  ['土卫二十','Albiorix',16182000,16,783,'#8b7f74','rock'],
+  ['土卫二十九','Siarnaq',17531000,20,896,'#8f8479','rock'],
+  ['土卫九','Phoebe',12948000,106.5,550.6,'#6e6963','rock'],
+  ['土卫十九','Ymir',23040000,9,1315,'#82786f','rock']],
+ uranus:[
+  ['天卫六','Cordelia',49750,20,0.335,'#8c8580','rock'],
+  ['天卫七','Ophelia',53760,21,0.376,'#8f8882','rock'],
+  ['天卫十五','Puck',86000,81,0.762,'#7f7a75','rock'],
+  ['天卫二十六','Mab',97700,12,0.923,'#8a8380','rock'],
+  ['天卫五','Miranda',129390,235.8,1.413,'#b8b3ac','ice'],
+  ['天卫一','Ariel',190900,578.9,2.520,'#c3bfb8','ice'],
+  ['天卫二','Umbriel',266000,584.7,4.144,'#78746f','rock'],
+  ['天卫三','Titania',436300,788.4,8.706,'#a9a49c','ice'],
+  ['天卫四','Oberon',583500,761.4,13.463,'#8e8982','rock'],
+  ['天卫十六','Caliban',7231000,36,579,'#77726e','rock'],
+  ['天卫十七','Sycorax',12179000,75,1288,'#7d7872','rock'],
+  ['天卫十八','Prospero',16256000,25,1978,'#74706c','rock'],
+  ['天卫十九','Setebos',17504000,24,2225,'#78736f','rock']],
+ neptune:[
+  ['海卫三','Naiad',48230,33,0.294,'#99938c','rock'],
+  ['海卫四','Thalassa',50070,41,0.311,'#9c968f','rock'],
+  ['海卫五','Despina',52530,75,0.335,'#a09a93','rock'],
+  ['海卫六','Galatea',61950,88,0.429,'#97918b','rock'],
+  ['海卫七','Larissa',73550,97,0.555,'#938d87','rock'],
+  ['海卫八','Proteus',117647,210,1.122,'#7f7974','rock'],
+  ['海卫一','Triton',354759,1353.4,5.877,'#d3b7ae','ice'],
+  ['海卫二','Nereid',5513818,178.5,360.14,'#8c857e','rock'],
+  ['海卫九','Halimede',15740000,31,1879,'#807a75','rock'],
+  ['海卫十一','Sao',22422000,22,2914,'#7b7671','rock'],
+  ['海卫十二','Neso',49285000,30,9740,'#76716c','rock']]
+};
+const TOTAL_KNOWN_MOONS = 456;
+let majorCount = 0; Object.keys(MOONS).forEach(k=>majorCount+=MOONS[k].length);
+
+/* ---------- 全局状态 ---------- */
+let renderer, scene, camera, controls, clock;
+let bodies = [], moonObjs = [], pickables = [], labelEls = [];
+let orbitLines = [], moonOrbitLines = [], extraClouds = [], gridHelper = null, starSphere = null;
+let selected = null, follow = null, lastFollowPos = new THREE.Vector3();
+let paused = false, speedDaysPerSec = 12, simDays = 0;
+let sizeScale = 1, orbitExp = 0.45, cruise = false;
+let tween = null, recorder = null, recChunks = [], recStart = 0;
+let tourTimer = null, tourActive = false, tourIdx = 0;
+const opts = {orbits:true, labels:true, moons:true, allMoons:true, stars:true, grid:false, cruise:false};
+let raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+let lastFrame = 0, cruiseAngle = 0;
+
+/* ---------- 工具 ---------- */
+function rng(seed){return function(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};}
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200);}
+function orbitRadius(aAU){return 30*Math.pow(aAU,orbitExp);}
+function bodyRadius(rKm){return 1.55*Math.pow(rKm/6371,0.42)*sizeScale;}
+function fmtNum(n,d){return Number(n).toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});}
+function solveKepler(M,e){let E=M;for(let k=0;k<6;k++){E=E-(E-e*Math.sin(E)-M)/(1-e*Math.cos(E));}return E;}
+function orbitalPos(a,e,incDeg,nodeDeg,periDeg,M0,P,t,out){
+  const M=(M0*D2R+2*Math.PI*t/P)%(Math.PI*2);
+  const E=solveKepler(M,e);
+  const nu=2*Math.atan2(Math.sqrt(1+e)*Math.sin(E/2),Math.sqrt(1-e)*Math.cos(E/2));
+  const r=a*(1-e*Math.cos(E));
+  const u=nu+periDeg*D2R, O=nodeDeg*D2R, i=incDeg*D2R;
+  const xe=r*(Math.cos(O)*Math.cos(u)-Math.sin(O)*Math.sin(u)*Math.cos(i));
+  const ye=r*(Math.sin(O)*Math.cos(u)+Math.cos(O)*Math.sin(u)*Math.cos(i));
+  const ze=r*(Math.sin(u)*Math.sin(i));
+  return out.set(xe,ze,ye); // 黄道面 = XZ，Y 为法向
+}
+function dateStr(days){
+  const dt=new Date(Date.UTC(2000,0,1,12)+days*86400000);
+  return dt.getUTCFullYear()+'-'+String(dt.getUTCMonth()+1).padStart(2,'0')+'-'+String(dt.getUTCDate()).padStart(2,'0');
+}
+
+/* ---------- 回退纹理：仅用于无独立全球实拍拼图的小型不规则卫星 ---------- */
+function makeMoonTexture(hex,kind,seed){
+  const c=document.createElement('canvas');c.width=512;c.height=256;
+  const g=c.getContext('2d');
+  try{g.drawImage(TEX.moon.image,0,0,512,256);}catch(err){g.fillStyle='#888';g.fillRect(0,0,512,256);}
+  const im=g.getImageData(0,0,512,256),d=im.data;
+  const col=new THREE.Color(hex), R=col.r*255,G=col.g*255,B=col.b*255;
+  const rand=rng(seed*7919+13);
+  for(let p=0;p<d.length;p+=4){
+    let lum=(d[p]*.299+d[p+1]*.587+d[p+2]*.114)/255;
+    lum=Math.pow(lum,kind==='ice'?0.62:0.9)*1.18;
+    let k=kind==='haze'?0.34:1;
+    d[p]  =Math.min(255,(R*lum)*(0.45+0.55*k)+ (kind==='haze'?90:0));
+    d[p+1]=Math.min(255,(G*lum)*(0.45+0.55*k)+ (kind==='haze'?58:0));
+    d[p+2]=Math.min(255,(B*lum)*(0.45+0.55*k)+ (kind==='haze'?18:0));
+  }
+  g.putImageData(im,0,0);
+  if(kind==='ice'){
+    g.globalAlpha=.32;g.strokeStyle='#8c6f5a';g.lineWidth=1;
+    for(let n=0;n<26;n++){
+      let x=rand()*512,y=rand()*256;g.beginPath();g.moveTo(x,y);
+      for(let s=0;s<5;s++){x+=(rand()-.5)*70;y+=(rand()-.5)*28;g.lineTo(x,y);}g.stroke();
+    }
+    g.globalAlpha=1;
+  }
+  if(kind==='sulfur'){
+    g.globalAlpha=.3;
+    for(let n=0;n<40;n++){
+      g.fillStyle=rand()>.5?'#8b3a1c':'#f4e07a';
+      g.beginPath();g.arc(rand()*512,rand()*256,2+rand()*13,0,7);g.fill();
+    }
+    g.globalAlpha=1;
+  }
+  if(kind==='haze'){
+    const gr=g.createLinearGradient(0,0,0,256);
+    gr.addColorStop(0,'rgba(255,196,110,.28)');gr.addColorStop(.5,'rgba(255,170,70,.05)');gr.addColorStop(1,'rgba(255,150,60,.32)');
+    g.fillStyle=gr;g.fillRect(0,0,512,256);
+  }
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return t;
+}
+
+/* ---------- 构建场景 ---------- */
+function glowSprite(rgb,size,opacity){
+  const c=document.createElement('canvas');c.width=c.height=256;
+  const g=c.getContext('2d'),gr=g.createRadialGradient(128,128,0,128,128,128);
+  const a=v=>rgb.replace('rgb(','rgba(').replace(')',','+v+')');
+  gr.addColorStop(0,'rgba(255,248,225,.95)');
+  gr.addColorStop(.12,a('.82'));
+  gr.addColorStop(.34,a('.26'));
+  gr.addColorStop(.64,a('.06'));
+  gr.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=gr;g.fillRect(0,0,256,256);
+  const t=new THREE.CanvasTexture(c);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,color:0xffffff,transparent:true,
+    blending:THREE.AdditiveBlending,depthWrite:false,opacity:opacity}));
+  s.scale.set(size,size,1);return s;
+}
+
+function build(){
+  const canvas=$('#scene');
+  renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.setSize(window.innerWidth,window.innerHeight);
+  renderer.outputEncoding=THREE.sRGBEncoding;
+  scene=new THREE.Scene();scene.background=new THREE.Color(0x02040a);
+  camera=new THREE.PerspectiveCamera(48,window.innerWidth/window.innerHeight,0.01,12000);
+  camera.position.set(0,118,238);
+  controls=new THREE.OrbitControls(camera,renderer.domElement);
+  controls.enableDamping=true;controls.dampingFactor=.055;
+  controls.minDistance=0.35;controls.maxDistance=4000;
+  controls.target.set(0,0,0);
+  clock=new THREE.Clock();
+
+  scene.add(new THREE.AmbientLight(0x4a5a78,0.42));
+  const sunLight=new THREE.PointLight(0xfff2dc,2.4,0,0);scene.add(sunLight);
+
+  // 银河星空球
+  const stex=TEX.stars;stex.encoding=THREE.sRGBEncoding;
+  starSphere=new THREE.Mesh(new THREE.SphereGeometry(4000,48,24),
+    new THREE.MeshBasicMaterial({map:stex,side:THREE.BackSide,depthWrite:false}));
+  scene.add(starSphere);
+  // 近景程序化星点
+  const r=rng(2026),sp=[];
+  for(let n=0;n<2600;n++){
+    const th=r()*Math.PI*2,ph=Math.acos(2*r()-1),rr=900+r()*2200;
+    sp.push(rr*Math.sin(ph)*Math.cos(th),rr*Math.cos(ph),rr*Math.sin(ph)*Math.sin(th));
+  }
+  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));
+  scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xbcd6ff,size:1.3,sizeAttenuation:false,
+    transparent:true,opacity:.65,depthWrite:false})));
+
+  // 黄道网格
+  gridHelper=new THREE.GridHelper(360,36,0x2b4a72,0x1b2c46);
+  gridHelper.material.transparent=true;gridHelper.material.opacity=.35;gridHelper.visible=false;
+  scene.add(gridHelper);
+
+  // 天体
+  PLANETS.forEach((p,idx)=>{
+    const R=p.id==='sun'?bodyRadius(696340)*0.6:bodyRadius(p.radius);
+    const group=new THREE.Group();scene.add(group);
+    const tilt=new THREE.Group();tilt.rotation.z=p.tilt*D2R;group.add(tilt);
+    const mat=p.id==='sun'
+      ? new THREE.MeshBasicMaterial({map:TEX[p.tex],color:0xffffff})
+      : new THREE.MeshStandardMaterial({map:TEX[p.tex],roughness:1,metalness:0});
+    // NASA Planetary Fact Sheet 实测扁率：极半径 = 赤道半径 × flat
+    const pgeo=new THREE.SphereGeometry(R,64,48),flat=ASTRO.FLAT[p.id]||1;
+    if(flat!==1){
+      const pp=pgeo.attributes.position;
+      for(let i=0;i<pp.count;i++)pp.setY(i,pp.getY(i)*flat);
+      pp.needsUpdate=true;pgeo.computeVertexNormals();
+    }
+    const mesh=new THREE.Mesh(pgeo,mat);
+    tilt.add(mesh);
+    const b={def:p,group:group,tilt:tilt,mesh:mesh,R:R,isSun:p.id==='sun',idx:idx,
+             moonRoot:new THREE.Group(),moons:[],extra:[],world:new THREE.Vector3()};
+    group.add(b.moonRoot);
+    mesh.userData.body=b;pickables.push(mesh);
+    bodies.push(b);
+
+    if(p.id==='sun'){
+      const glow=glowSprite('rgb(255,170,60)',R*7.5,.85);tilt.add(glow);
+      const glow2=glowSprite('rgb(255,222,160)',R*3.4,.55);tilt.add(glow2);
+    }
+    if(p.id==='earth'){
+      const ctex=TEX.clouds;ctex.encoding=THREE.sRGBEncoding;
+      const clouds=new THREE.Mesh(new THREE.SphereGeometry(R*1.014,48,32),
+        new THREE.MeshStandardMaterial({map:ctex,transparent:true,opacity:.42,depthWrite:false,roughness:1}));
+      b.clouds=clouds;tilt.add(clouds);
+      const atmo=new THREE.Mesh(new THREE.SphereGeometry(R*1.055,48,32),
+        new THREE.MeshBasicMaterial({color:0x4fa8ff,transparent:true,opacity:.10,side:THREE.BackSide,depthWrite:false}));
+      tilt.add(atmo);
+    }
+    // 环系统：真实内外半径 + Cassini / Voyager 实测径向结构贴图
+    const RINGCFG={saturn:[1.20,2.35,'ring',.96],uranus:[1.60,2.00,'ringUranus',.62],
+                   jupiter:[1.62,1.98,'ringJupiter',.16],neptune:[1.64,2.62,'ringNeptune',.15]};
+    const rc=RINGCFG[p.id];
+    if(rc){
+      const inner=R*rc[0],outer=R*rc[1];
+      const geo=new THREE.RingGeometry(inner,outer,160,1);
+      const pos=geo.attributes.position,uv=geo.attributes.uv;
+      for(let i=0;i<pos.count;i++){
+        const x=pos.getX(i),y=pos.getY(i);
+        uv.setXY(i,(Math.sqrt(x*x+y*y)-inner)/(outer-inner),.5);
+      }
+      const rt=TEX[rc[2]]||null;
+      if(rt)rt.wrapS=THREE.ClampToEdgeWrapping;
+      const rm=rt
+        ? new THREE.MeshBasicMaterial({map:rt,transparent:true,opacity:rc[3],
+            side:THREE.DoubleSide,depthWrite:false})
+        : new THREE.MeshBasicMaterial({color:0x93aec0,transparent:true,opacity:.2,
+            side:THREE.DoubleSide,depthWrite:false});
+      const ring=new THREE.Mesh(geo,rm);ring.rotation.x=-Math.PI/2;tilt.add(ring);
+    }
+    // 轨道线
+    const op=[],N=256;
+    for(let k=0;k<=N;k++){
+      const M=k/N*Math.PI*2,E=solveKepler(M,p.e);
+      const nu=2*Math.atan2(Math.sqrt(1+p.e)*Math.sin(E/2),Math.sqrt(1-p.e)*Math.cos(E/2));
+      const rr=orbitRadius(p.a)*(1-p.e*Math.cos(E));
+      const u=nu+p.peri*D2R,O=p.node*D2R,ii=p.i*D2R;
+      const xe=rr*(Math.cos(O)*Math.cos(u)-Math.sin(O)*Math.sin(u)*Math.cos(ii));
+      const ye=rr*(Math.sin(O)*Math.cos(u)+Math.cos(O)*Math.sin(u)*Math.cos(ii));
+      const ze=rr*(Math.sin(u)*Math.sin(ii));
+      op.push(new THREE.Vector3(xe,ze,ye));
+    }
+    if(!p.isSun&&p.a>0){
+      const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(op),
+        new THREE.LineBasicMaterial({color:new THREE.Color(p.color),transparent:true,opacity:.28,depthWrite:false}));
+      scene.add(line);orbitLines.push(line);
+    }
+    // 卫星
+    if(MOONS[p.id]) buildMoons(b,MOONS[p.id]);
+    buildExtraMoons(b);
+    // 标签
+    const el=document.createElement('div');el.className='lbl';el.textContent=p.name;
+    el.addEventListener('click',e=>{e.stopPropagation();select(b);focus(b);});
+    $('#labels').appendChild(el);b.label=el;labelEls.push(el);
+  });
+  updateOrbitScale();
+  buildNav();
+  select(bodies[3]); // 默认选中地球
+}
+
+/* ---------- 主要卫星 ---------- */
+function buildMoons(b,list){
+  const minA=Math.min.apply(null,list.map(m=>m[2])),maxA=Math.max.apply(null,list.map(m=>m[2]));
+  const la=Math.log(minA),lb=Math.log(maxA);
+  list.forEach((m,i)=>{
+    const [cn,en,akm,rkm,P,col,kind]=m;
+    const t=(Math.log(akm)-la)/(lb-la||1);
+    const orb=b.R*(2.15+9.5*t);
+    const rad=Math.max(.085,.30*Math.pow(rkm/1000,.42))*sizeScale;
+    // 优先采用探测器实测全球拼图；无独立拼图的小卫星才用按真实色调生成的示意纹理
+    const k=ASTRO.texKey(en);
+    const tex=(k&&TEX[k])?TEX[k]
+      :((b.def.id==='earth'&&cn==='月球')?TEX.moon:makeMoonTexture(col,kind,i+b.idx*31));
+    const geo=ASTRO.makeGeometry(THREE,en,32,22);
+    const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:tex,roughness:1}));
+    const ax=ASTRO.axisOf(en);
+    mesh.scale.set(rad*ax[0],rad*ax[1],rad*ax[2]);
+    const mo={cn,en,akm,rkm,P,color:col,kind,orb,rad,mesh,parent:b,
+      phase:rng(i*97+b.idx*1009+7)()*Math.PI*2,
+      inc:(rng(i*53+b.idx*71+3)()-.5)*.22,
+      retro:(en==='Triton'||en==='Phoebe'||en==='Sinope'||en==='Pasiphae'||en==='Ananke'||en==='Carme'||en==='Neso'),
+      world:new THREE.Vector3()};
+    mesh.userData.moon=mo;pickables.push(mesh);
+    b.moonRoot.add(mesh);b.moons.push(mo);moonObjs.push(mo);
+    // 卫星轨道线（聚焦时显示）
+    const pts=[];for(let k=0;k<=64;k++){const q=k/64*Math.PI*2;pts.push(new THREE.Vector3(Math.cos(q)*orb,0,Math.sin(q)*orb));}
+    const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({color:0x6f8fb8,transparent:true,opacity:.16,depthWrite:false}));
+    ln.rotation.x=mo.inc;ln.visible=false;b.moonRoot.add(ln);moonOrbitLines.push({line:ln,parent:b});
+    // 标签
+    const el=document.createElement('div');el.className='lbl moon hidden';el.textContent=cn;
+    el.addEventListener('click',e=>{e.stopPropagation();focusMoon(mo);});
+    $('#labels').appendChild(el);mo.label=el;labelEls.push(el);
+  });
+}
+
+/* ---------- 其余已编目卫星（点云） ---------- */
+function buildExtraMoons(b){
+  const n=b.def.moons-(MOONS[b.def.id]?MOONS[b.def.id].length:0);
+  if(n<=0)return;
+  const r=rng(b.idx*7919+4242);
+  const arr=new Float32Array(n*3);
+  const list=[];
+  for(let i=0;i<n;i++){
+    // 不规则卫星群：半长轴按幂律分布，轨道倾角大、部分逆行
+    const q=Math.pow(r(),1.7);
+    const a=b.R*(10+26*q);
+    const P=4+900*Math.pow(a/(b.R*10),1.5)*(1+r()*.4);
+    list.push({a,P,ph:r()*Math.PI*2,inc:(r()-.5)*1.15,node:r()*Math.PI*2,retro:r()>.68});
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(arr,3));
+  const col=new THREE.Color(b.def.color);
+  const pts=new THREE.Points(geo,new THREE.PointsMaterial({color:col,size:2.1,sizeAttenuation:false,
+    transparent:true,opacity:.72,depthWrite:false}));
+  pts.frustumCulled=false;b.moonRoot.add(pts);
+  const rec={parent:b,pts,list,arr,geo};b.extra.push(rec);extraClouds.push(rec);
+}
+
+function updateOrbitScale(){
+  bodies.forEach(b=>{
+    if(b.def.a>0){
+      const a=orbitRadius(b.def.a);
+      // 轨道线按新的压缩系数重建缩放（以当前 a 与初始 a 的比值统一缩放）
+      const line=orbitLines[b.idx-1];
+      if(line){const base=30*Math.pow(b.def.a,.45);const s=a/base;line.scale.set(s,s,s);}
+    }
+  });
+}
+
+/* ---------- 导航与信息卡 ---------- */
+function buildNav(){
+  const box=$('#navList');
+  PLANETS.forEach((p,i)=>{
+    const el=document.createElement('button');el.className='nav';
+    el.innerHTML='<span class="dot" style="color:'+p.color+'"></span><span><b>'+p.name+'</b><small>'+p.en+' · '+p.moons+' 颗卫星</small></span>';
+    el.addEventListener('click',()=>{if(tourActive)stopTour();select(bodies[i]);focus(bodies[i]);});
+    box.appendChild(el);bodies[i].nav=el;
+  });
+}
+function select(b){
+  selected=b;
+  bodies.forEach(x=>x.nav&&x.nav.classList.toggle('on',x===b));
+  $$('.lbl').forEach(e=>e.classList.remove('sel'));
+  if(b.label)b.label.classList.add('sel');
+  showInfo(b);
+}
+function showInfo(b){
+  const p=b.def;
+  const panel=$('#right');panel.classList.remove('off');
+  $('#infoIcon').style.backgroundImage='url('+window.SOLAR_TEXTURES[TEXFILE[p.tex]]+')';
+  $('#infoIcon').style.color=p.color;
+  $('#infoName').textContent=p.name;$('#infoEn').textContent=p.en;
+  $('#infoTag').textContent=p.type;
+  $('#infoDesc').textContent=p.desc;
+  const cells=[
+    ['赤道半径',fmtNum(p.radius,0)+' km'],['直径',fmtNum(p.radius*2,0)+' km'],
+    ['质量',p.mass],['温度',p.temp],
+    ['日距',p.dist],['公转周期',p.P?fmtNum(p.P,1)+' 天':'—'],
+    ['自转周期',fmtNum(Math.abs(p.rot),2)+' 小时'],['轴倾角',fmtNum(p.tilt,2)+'°'],
+    ['已确认卫星',p.moons+' 颗'],['表面贴图',PLANET_SRC[p.id]||'NASA/ESA 全球影像拼图'],
+    ['形状',ASTRO.FLAT_NOTE[p.id]||'近正球']
+  ];
+  $('#infoGrid').innerHTML=cells.map(c=>'<div class="cell"><small>'+c[0]+'</small><b>'+c[1]+'</b></div>').join('');
+  const ms=MOONS[p.id];
+  let html='';
+  if(ms&&ms.length){
+    html='<div class="moonHead"><span>主要卫星 · 点击聚焦</span><span>'+ms.length+' / '+p.moons+'</span></div>';
+    html+=ms.map(m=>'<div class="moonItem" data-en="'+m[1]+'"><i style="background:'+m[5]+'"></i>'+m[0]+
+      ' <em>'+m[1]+' · '+fmtNum(m[3],0)+' km</em></div>').join('');
+    html+='<div class="moonHead" style="border:0;margin:8px 0 0;padding:0"><span>其余 '+(p.moons-ms.length)+
+      ' 颗已编目卫星以光点显示</span></div>';
+  }else{
+    html='<div class="moonHead"><span>卫星</span><span>'+p.moons+'</span></div><div style="font-size:10px;color:#8fa3c0;line-height:1.7">'+
+      (p.id==='sun'?'太阳是恒星，行星围绕它运行。':'目前未发现天然卫星。')+'</div>';
+  }
+  $('#moonSec').innerHTML=html;
+  $$('#moonSec .moonItem').forEach(el=>el.addEventListener('click',()=>{
+    const mo=moonObjs.find(m=>m.en===el.dataset.en);if(mo)focusMoon(mo);
+  }));
+  $('#infoNote').innerHTML='轨道采用 J2000 平均轨道根数的开普勒近似，忽略行星摄动。'+
+    '为便于观察，天体直径与轨道距离做了可视化压缩，并非真实比例；<b style="color:#a9c2e0">上表为真实数值</b>。'+
+    '卫星总数取自 IAU 截至 2026 年 10 月的确认数据（八大行星 456 颗）。'+
+    '行星按 NASA 实测扁率建模；木星、土星、天王星、海王星的环使用 Cassini / Voyager 实测环缝结构。';
+}
+function showMoonInfo(mo){
+  const panel=$('#right');panel.classList.remove('off');
+  const _tk=ASTRO.texKey(mo.en);
+  $('#infoIcon').style.backgroundImage=_tk&&TEXFILE[_tk]?'url('+window.SOLAR_TEXTURES[TEXFILE[_tk]]+')':'none';
+  $('#infoIcon').style.color=mo.color;
+  $('#infoName').textContent=mo.cn;$('#infoEn').textContent=mo.en;
+  $('#infoTag').textContent=mo.parent.def.name+' 的卫星';
+  $('#infoDesc').textContent='围绕'+mo.parent.def.name+'运行的天然卫星。'+
+    (mo.retro?'它的轨道为逆行，通常被认为是从柯伊伯带或小行星带被捕获的天体。':'')+
+    ' 表面贴图：'+ASTRO.sourceOf(mo.en)+'。';
+  const cells=[['平均半径',fmtNum(mo.rkm,1)+' km'],['轨道半长轴',fmtNum(mo.akm,0)+' km'],
+    ['公转周期',fmtNum(mo.P,3)+' 天'],['逆行轨道',mo.retro?'是':'否'],
+    ['所属行星',mo.parent.def.name],['表面类型',({rock:'岩石质',ice:'冰质',sulfur:'硫磺火山',haze:'稠密大气'})[mo.kind]],
+    ['形状',ASTRO.shapeNote(mo.en)||'流体静力平衡近球形']];
+  $('#infoGrid').innerHTML=cells.map(c=>'<div class="cell"><small>'+c[0]+'</small><b>'+c[1]+'</b></div>').join('');
+  $('#moonSec').innerHTML='<div class="moonHead"><span>返回主天体</span></div><div class="moonItem" id="backPlanet">← '+
+    mo.parent.def.name+'（点击查看全部卫星）</div>';
+  $('#backPlanet').addEventListener('click',()=>{select(mo.parent);focus(mo.parent);});
+  $('#infoNote').textContent='主要卫星使用真实轨道半长轴、半径与公转周期；形状按 Galileo / Cassini / Voyager 2 / New Horizons 等探测器实测三轴比建模；显示尺寸与轨道距离经过可视化放大。';
+}
+
+/* ---------- 相机聚焦 ---------- */
+function focus(b){
+  const wp=b.world.clone();
+  const dir=new THREE.Vector3().subVectors(camera.position,controls.target).normalize();
+  if(dir.lengthSq()<.001)dir.set(0,.45,.9).normalize();
+  const dist=Math.max(b.R*5.2,2.2);
+  const off=dir.multiplyScalar(dist);
+  tween={from:camera.position.clone(),fromT:controls.target.clone(),
+         to:wp.clone().add(off),toT:wp.clone(),off:off,t:0,dur:1.05,target:b};
+  follow=b;lastFollowPos.copy(wp);
+  cruise=false;opts.cruise=false;syncBtn();
+}
+function focusMoon(mo){
+  const wp=mo.world.clone();
+  const dir=new THREE.Vector3().subVectors(camera.position,controls.target).normalize();
+  const dist=Math.max(mo.rad*6,1.0);
+  const off=dir.multiplyScalar(dist);
+  tween={from:camera.position.clone(),fromT:controls.target.clone(),
+         to:wp.clone().add(off),toT:wp.clone(),off:off,t:0,dur:1.0,target:mo};
+  follow=mo;lastFollowPos.copy(wp);
+  showMoonInfo(mo);
+  cruise=false;opts.cruise=false;syncBtn();
+}
+function resetView(){
+  follow=null;tween={from:camera.position.clone(),fromT:controls.target.clone(),
+    to:new THREE.Vector3(0,118,238),toT:new THREE.Vector3(0,0,0),t:0,dur:1.2,target:null};
+}
+
+/* ---------- 交互 ---------- */
+function syncBtn(){
+  $$('[data-t]').forEach(b=>b.classList.toggle('on',!!opts[b.dataset.t]));
+  $('#recBtn').classList.toggle('rec',!!recorder);
+}
+function setupUI(){
+  const sp=$('#speed');
+  function updSpeed(){
+    speedDaysPerSec=Math.pow(10,(+sp.value/100)*4.3-1);
+    $('#speedVal').textContent=(speedDaysPerSec<10?fmtNum(speedDaysPerSec,1):fmtNum(speedDaysPerSec,0))+' 天/秒';
+  }
+  sp.addEventListener('input',updSpeed);updSpeed();
+  $('#playBtn').addEventListener('click',()=>{
+    paused=!paused;$('#playBtn').textContent=paused?'▶ 继续':'❚❚ 暂停';$('#playBtn').classList.toggle('on',paused);
+  });
+  $('#resetBtn').addEventListener('click',()=>{if(tourActive)stopTour();resetView();});
+  $('#tourBtn').addEventListener('click',toggleTour);
+  $('#size').addEventListener('input',e=>{
+    const v=+e.target.value/100;sizeScale=v;
+    $('#sizeVal').textContent=v.toFixed(1)+'×';
+    // 所有几何按 sizeScale=1 建立，整体缩放即可保持各天体真实半径比
+    bodies.forEach(b=>{
+      const R=(b.def.id==='sun'?bodyRadius(696340)*0.6:bodyRadius(b.def.radius));
+      b.tilt.scale.setScalar(v);       // 本体 / 云层 / 大气 / 光晕 / 行星环
+      b.moonRoot.scale.setScalar(v);   // 卫星轨道、卫星本体、编目卫星点云
+      b.R=R;
+    });
+    moonObjs.forEach(mo=>{mo.rad=Math.max(.085,.30*Math.pow(mo.rkm/1000,.42))*v;});
+    toast('天体尺寸 '+v.toFixed(1)+'×');
+  });
+  $('#orbitExp').addEventListener('input',e=>{
+    orbitExp=+e.target.value/100;$('#orbitVal').textContent=orbitExp.toFixed(2);updateOrbitScale();
+  });
+  $$('[data-t]').forEach(btn=>btn.addEventListener('click',()=>{
+    const k=btn.dataset.t;opts[k]=!opts[k];syncBtn();applyOpts();
+    if(k==='cruise'&&opts.cruise){follow=null;toast('自动巡航已开启');}
+  }));
+  $('#recBtn').addEventListener('click',toggleRecord);
+
+  const canvas=renderer.domElement;
+  canvas.addEventListener('dblclick',e=>{
+    const hit=pick(e);if(hit){hit.moon?focusMoon(hit.moon):focus(hit.body);}
+  });
+  let downX=0,downY=0;
+  canvas.addEventListener('pointerdown',e=>{downX=e.clientX;downY=e.clientY;});
+  canvas.addEventListener('pointerup',e=>{
+    if(Math.abs(e.clientX-downX)>5||Math.abs(e.clientY-downY)>5)return;
+    const hit=pick(e);
+    if(hit){hit.moon?focusMoon(hit.moon):(select(hit.body),focus(hit.body));}   // 单击即切到该天体画面
+  });
+  window.addEventListener('keydown',e=>{
+    if(e.code==='Space'){e.preventDefault();$('#playBtn').click();}
+    else if(e.key==='r'||e.key==='R')resetView();
+    else if(/^[0-8]$/.test(e.key)){const b=bodies[+e.key];select(b);focus(b);}
+    else if(e.key==='+'||e.key==='='){sp.value=Math.min(100,+sp.value+5);sp.dispatchEvent(new Event('input'));}
+    else if(e.key==='-'){sp.value=Math.max(0,+sp.value-5);sp.dispatchEvent(new Event('input'));}
+  });
+  window.addEventListener('resize',()=>{
+    camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth,window.innerHeight);
+  });
+}
+function applyOpts(){
+  orbitLines.forEach(l=>l.visible=opts.orbits);
+  starSphere.visible=opts.stars;
+  gridHelper.visible=opts.grid;
+  b_moonsVisible();
+  extraClouds.forEach(c=>c.pts.visible=opts.allMoons&&opts.moons);
+}
+function b_moonsVisible(){
+  moonObjs.forEach(m=>m.mesh.visible=opts.moons);
+  moonOrbitLines.forEach(o=>o.line.visible=opts.moons&&selected&&o.parent===selected);
+}
+function pick(e){
+  pointer.x=(e.clientX/window.innerWidth)*2-1;
+  pointer.y=-(e.clientY/window.innerHeight)*2+1;
+  raycaster.setFromCamera(pointer,camera);
+  const vis=pickables.filter(o=>o.visible&&o.parent&&o.parent.visible!==false);
+  const hits=raycaster.intersectObjects(vis,false);
+  if(!hits.length)return null;
+  const o=hits[0].object;
+  return o.userData.moon?{moon:o.userData.moon}:{body:o.userData.body};
+}
+
+/* ---------- 行星巡览（配合录制可直接产出视频） ---------- */
+function stopTour(){
+  tourActive=false;clearTimeout(tourTimer);
+  const b=$('#tourBtn');if(b){b.classList.remove('on');b.textContent='▶ 巡览';}
+}
+function toggleTour(){
+  if(tourActive){stopTour();toast('巡览已停止');return;}
+  tourActive=true;tourIdx=0;paused=false;
+  $('#playBtn').textContent='❚❚ 暂停';$('#playBtn').classList.remove('on');
+  const b=$('#tourBtn');b.classList.add('on');b.textContent='■ 停止巡览';
+  toast('行星巡览开始 · 此时点「录制」即可导出一段视频');
+  const step=()=>{
+    if(!tourActive)return;
+    const body=bodies[tourIdx];
+    select(body);focus(body);
+    toast('巡览 '+(tourIdx+1)+'/9 · '+body.def.name);
+    tourIdx++;
+    tourTimer=setTimeout(tourIdx<9?step:()=>{stopTour();resetView();toast('巡览完成 · 已回到全景');},4600);
+  };
+  step();
+}
+
+/* ---------- 录制视频 ---------- */
+function toggleRecord(){
+  if(recorder){recorder.stop();return;}
+  try{
+    const stream=renderer.domElement.captureStream(30);
+    const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+    recorder=new MediaRecorder(stream,{mimeType:mime||'video/webm',videoBitsPerSecond:12000000});
+    recChunks=[];
+    recorder.ondataavailable=ev=>{if(ev.data.size)recChunks.push(ev.data);};
+    recorder.onstop=()=>{
+      const blob=new Blob(recChunks,{type:'video/webm'});
+      const url=URL.createObjectURL(blob),a=document.createElement('a');
+      a.href=url;a.download='太阳系3D_'+dateStr(simDays).replace(/-/g,'')+'.webm';
+      document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+      toast('视频已导出 · '+fmtNum(blob.size/1048576,1)+' MB');
+      recorder=null;syncBtn();$('#recBtn').textContent='● 录制';
+    };
+    recorder.start(200);recStart=performance.now();
+    $('#recBtn').textContent='■ 停止并下载';syncBtn();
+    toast('开始录制 · 可自由转动镜头，停止后自动下载 WebM');
+  }catch(err){toast('当前浏览器不支持画面录制：'+err.message);recorder=null;}
+}
+
+/* ---------- 每帧更新 ---------- */
+const _v=new THREE.Vector3(),_v2=new THREE.Vector3(),_v3=new THREE.Vector3();
+const _yAxis=new THREE.Vector3(0,1,0);
+function animate(){
+  requestAnimationFrame(animate);
+  const now=performance.now(),dt=Math.min((now-lastFrame)/1000,.1);lastFrame=now;
+  if(!paused)simDays+=dt*speedDaysPerSec;
+  $('#dateVal').textContent=dateStr(simDays);
+
+  // 行星位置与自转
+  bodies.forEach(b=>{
+    const p=b.def;
+    if(p.a>0)orbitalPos(orbitRadius(p.a),p.e,p.i,p.node,p.peri,p.M0,p.P,simDays,b.world);
+    else b.world.set(0,0,0);
+    b.group.position.copy(b.world);
+    b.mesh.rotation.y=(simDays*24/p.rot)*Math.PI*2*.35;
+    if(b.clouds)b.clouds.rotation.y=(simDays*24/p.rot)*Math.PI*2*.35+simDays*.012;
+  });
+  // 主要卫星
+  moonObjs.forEach(m=>{
+    if(!opts.moons)return;
+    const w=2*Math.PI*simDays/m.P, q=m.phase+w*(m.retro?-1:1);
+    const x=Math.cos(q)*m.orb, z=Math.sin(q)*m.orb;
+    m.mesh.position.set(x,Math.sin(q+m.inc*4)*m.orb*m.inc*.35,z);
+    m.mesh.rotation.y=q;
+    m.world.copy(m.parent.world).add(m.mesh.position);
+  });
+  // 不规则卫星点云
+  if(opts.allMoons&&opts.moons)extraClouds.forEach(c=>{
+    const arr=c.arr,pw=c.parent.world;
+    c.list.forEach((o,i)=>{
+      const q=o.ph+2*Math.PI*simDays/o.P*(o.retro?-1:1);
+      const ca=Math.cos(o.node),sa=Math.sin(o.node),ci=Math.cos(o.inc),si=Math.sin(o.inc);
+      const x0=Math.cos(q)*o.a,z0=Math.sin(q)*o.a;
+      const y0=z0*si;
+      arr[i*3]=pw.x+x0*ca-z0*ci*sa;
+      arr[i*3+1]=pw.y+y0;
+      arr[i*3+2]=pw.z+x0*sa+z0*ci*ca;
+    });
+    c.geo.attributes.position.needsUpdate=true;
+  });
+
+  // 相机：过渡 / 跟随 / 巡航
+  if(tween){
+    // 目标天体在过渡期间仍在公转，逐帧重算目标点，避免镜头"追丢"
+    if(tween.target){
+      const wp=tween.target.world;
+      tween.toT.copy(wp);tween.to.copy(wp).add(tween.off);
+    }
+    tween.t+=dt/tween.dur;const t=Math.min(1,tween.t),e=1-Math.pow(1-t,3);
+    camera.position.lerpVectors(tween.from,tween.to,e);
+    controls.target.lerpVectors(tween.fromT,tween.toT,e);
+    if(t>=1){tween=null;if(follow)lastFollowPos.copy(follow.world);}
+  }else if(follow){
+    const p=follow.world.clone();
+    _v2.subVectors(p,lastFollowPos);
+    camera.position.add(_v2);
+    if(tourActive){ // 巡览时镜头缓慢环绕，录出来更像一段运镜视频
+      _v3.subVectors(camera.position,p).applyAxisAngle(_yAxis,dt*.18);
+      camera.position.copy(p).add(_v3);
+    }
+    controls.target.copy(p);
+    lastFollowPos.copy(p);
+  }else if(opts.cruise){
+    cruiseAngle+=dt*.055;
+    const rr=Math.max(200,orbitRadius(30.11)*1.35);
+    camera.position.set(Math.cos(cruiseAngle)*rr,rr*.42,Math.sin(cruiseAngle)*rr);
+    controls.target.set(0,0,0);
+  }
+  controls.update();
+
+  // 标签投影
+  if(opts.labels)updateLabels();
+  renderer.render(scene,camera);
+
+  if(recorder&&recorder.state==='recording'){
+    const s=(performance.now()-recStart)/1000;
+    $('#recBtn').textContent='■ '+Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+  }
+}
+function updateLabels(){
+  const W=window.innerWidth,H=window.innerHeight;
+  bodies.forEach(b=>{
+    placeLabel(b.label,b.world,b.R,W,H,true);
+  });
+  moonObjs.forEach(m=>{
+    if(!opts.moons){m.label.classList.add('hidden');return;}
+    const near=follow&&(follow===m.parent||follow.parent===m.parent);
+    if(!near){m.label.classList.add('hidden');return;}
+    placeLabel(m.label,m.world,m.rad,W,H,false,m.parent.R);
+  });
+}
+function placeLabel(el,pos,r,W,H,isPlanet,parentR){
+  _v.copy(pos);_v.y+=r*1.5+.35;_v.project(camera);
+  if(_v.z>1||_v.z<-1){el.classList.add('hidden');return;}
+  const d=camera.position.distanceTo(pos);
+  if(isPlanet&&d>r*380){el.classList.add('hidden');return;}
+  if(!isPlanet&&d>parentR*16){el.classList.add('hidden');return;}
+  const x=(_v.x*.5+.5)*W,y=(-_v.y*.5+.5)*H;
+  if(x<-60||x>W+60||y<-40||y>H+40){el.classList.add('hidden');return;}
+  el.style.left=x+'px';el.style.top=y+'px';
+  el.classList.remove('hidden');
+}
+
+/* ---------- 启动 ---------- */
+function start(){
+  if(typeof THREE==='undefined'||!THREE.OrbitControls||!window.SOLAR_TEXTURES||!window.SOLAR_ASTRO){
+    $('#loadTxt').textContent='依赖未载入：请把 index.html 与 textures.js、astronomy.js、vendor/ 放在同一目录后打开（推荐直接双击 index.html）';
+    return;
+  }
+  const manager=new THREE.LoadingManager();
+  const bar=$('#loadBar');let done=0,total=Object.keys(TEXFILE).length;
+  manager.onProgress=()=>{done++;bar.style.width=Math.min(100,done/total*100)+'%';};
+  manager.onLoad=()=>{
+    $('#loadTxt').textContent='构建 456 颗卫星与轨道…';
+    setTimeout(()=>{
+      try{
+        build();setupUI();applyOpts();syncBtn();
+        $('#dateVal').textContent=dateStr(simDays);
+        $('#sizeVal').textContent='1.0×';$('#orbitVal').textContent='0.45';
+        const l=$('#loading');l.style.opacity='0';setTimeout(()=>l.remove(),750);
+        lastFrame=performance.now();animate();
+        toast('已载入 8 大行星 · 太阳 · '+majorCount+' 颗主要卫星 · '+(TOTAL_KNOWN_MOONS-majorCount)+' 颗编目卫星');
+      }catch(err){
+        $('#loadTxt').textContent='初始化失败：'+err.message;console.error(err);
+      }
+    },60);
+  };
+  const loader=new THREE.TextureLoader(manager);
+  Object.keys(TEXFILE).forEach(k=>{
+    TEX[k]=loader.load(window.SOLAR_TEXTURES[TEXFILE[k]]);
+    TEX[k].encoding=THREE.sRGBEncoding;
+    TEX[k].anisotropy=Math.min(8,renderer?renderer.capabilities.getMaxAnisotropy():4);
+  });
+  Object.keys(TEXALIAS).forEach(k=>{TEX[k]=TEX[TEXALIAS[k]];});
+}
+// J2000(2000-01-01 12:00 UTC) 到当前时刻，使初始画面就是"现在"
+simDays=(Date.now()-Date.UTC(2000,0,1,12))/86400000;
+start();
+})();
+</script>
+</body>
+</html>

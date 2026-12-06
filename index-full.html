@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>太阳系全要素 3D 运行图 · 含真实 1:1 比例模式</title>
+<style>
+:root{
+ --bg:#03060d;--panel:rgba(9,17,31,.82);--line:rgba(120,170,230,.18);--line2:rgba(120,170,230,.38);
+ --txt:#e6eefb;--dim:#8fa3c0;--accent:#66d9ff;--accent2:#ffc46b;--warn:#ff9d6b;--ok:#7ce0a8;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+ font-family:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+#scene{position:fixed;inset:0;display:block;width:100%;height:100%}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+.lbl{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;font-size:10px;
+ letter-spacing:.4px;color:#cfe2ff;white-space:nowrap;padding:2px 6px;border-radius:20px;
+ background:rgba(6,12,24,.52);border:1px solid rgba(130,180,240,.16);text-shadow:0 1px 4px #000;
+ transition:opacity .2s,border-color .2s,color .2s;line-height:1.3}
+.lbl:hover{border-color:var(--accent);color:#fff}
+.lbl.moon{font-size:9px;color:#a7bdd8;padding:1px 5px}
+.lbl.sel{border-color:var(--accent2);color:var(--accent2);background:rgba(40,26,8,.65)}
+.lbl.cat-dwarf{border-color:rgba(255,180,120,.28);color:#ffd6ad}
+.lbl.cat-comet{border-color:rgba(130,240,220,.28);color:#a9f5df}
+.lbl.cat-ast{border-color:rgba(200,180,140,.24);color:#dcc8a8}
+.lbl.hidden{opacity:0;pointer-events:none}
+.glass{background:var(--panel);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+ border:1px solid var(--line);border-radius:13px;box-shadow:0 8px 40px rgba(0,0,0,.5)}
+.btn{background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--txt);border-radius:7px;
+ padding:5px 10px;font-size:11px;cursor:pointer;transition:.18s;font-family:inherit;white-space:nowrap}
+.btn:hover{background:rgba(102,217,255,.14);border-color:var(--line2)}
+.btn.on{background:rgba(102,217,255,.18);border-color:var(--accent);color:#c9f2ff}
+.btn.rec{background:rgba(255,72,72,.18);border-color:#ff6a6a;color:#ffbcbc}
+.btn.hot{background:rgba(255,196,107,.16);border-color:rgba(255,196,107,.55);color:#ffdca8}
+input[type=range]{-webkit-appearance:none;appearance:none;height:3px;border-radius:3px;
+ background:linear-gradient(90deg,var(--accent),rgba(120,170,230,.2));outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;
+ background:#dff4ff;border:2px solid var(--accent);box-shadow:0 0 8px rgba(102,217,255,.7);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#dff4ff;border:2px solid var(--accent)}
+
+/* 顶部 */
+#top{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;
+ gap:11px;padding:8px 13px;white-space:nowrap}
+.brand{display:flex;flex-direction:column;line-height:1.2;padding-right:11px;border-right:1px solid var(--line)}
+.brand b{font-size:13px;letter-spacing:1.5px;background:linear-gradient(90deg,#9fe6ff,#ffd79a);
+ -webkit-background-clip:text;background-clip:text;color:transparent}
+.brand span{font-size:8px;color:var(--dim);letter-spacing:1.1px;text-transform:uppercase}
+.datebox{display:flex;flex-direction:column;line-height:1.25;min-width:110px}
+.datebox small{font-size:8px;color:var(--dim);letter-spacing:.6px}
+.datebox b{font-size:12px;font-variant-numeric:tabular-nums;color:var(--accent)}
+.sep{width:1px;height:26px;background:var(--line)}
+.speed{display:flex;flex-direction:column;gap:2px;min-width:132px}
+.speed label{font-size:8px;color:var(--dim);display:flex;justify-content:space-between}
+.speed label b{color:var(--accent2);font-variant-numeric:tabular-nums}
+
+/* 比例状态条 */
+#scaleBar{position:fixed;top:66px;left:50%;transform:translateX(-50%);z-index:19;display:flex;align-items:center;
+ gap:14px;padding:6px 14px;font-size:10px;color:#a9c2e0;white-space:nowrap;letter-spacing:.2px}
+#scaleBar b{color:#e6f2ff;font-variant-numeric:tabular-nums;font-weight:500}
+#scaleBar .mode{color:var(--ok);border:1px solid rgba(124,224,168,.35);border-radius:12px;padding:2px 9px;font-size:9px}
+#scaleBar .mode.vis{color:var(--accent2);border-color:rgba(255,196,107,.35)}
+#scaleBar .hintline{color:#7d92b0;border-left:1px solid var(--line);padding-left:13px}
+
+/* 左侧导航 */
+#left{position:fixed;left:12px;top:50%;transform:translateY(-50%);z-index:20;width:218px;
+ max-height:calc(100vh - 210px);padding:9px;overflow:auto;scrollbar-width:thin;scrollbar-color:rgba(120,170,230,.3) transparent}
+#left::-webkit-scrollbar{width:4px}#left::-webkit-scrollbar-thumb{background:rgba(120,170,230,.3);border-radius:4px}
+#statBox{margin:0 0 6px;padding:8px 7px;border-radius:9px;background:rgba(102,217,255,.055);
+ border:1px solid rgba(120,170,230,.16)}
+.statTitle{font-size:8px;color:var(--accent);letter-spacing:1px;margin-bottom:6px;
+ display:flex;justify-content:space-between;align-items:baseline}
+.statTitle em{font-style:normal;color:#6f829e;letter-spacing:0;font-size:7.5px}
+.statGrid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.statGrid div{background:rgba(255,255,255,.04);border-radius:5px;padding:3px 5px;
+ display:flex;flex-direction:column;line-height:1.2;min-width:0}
+.statGrid b{font-size:10px;color:#e6f2ff;font-weight:600;font-variant-numeric:tabular-nums;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.statGrid span{font-size:8px;color:var(--dim)}
+.statSum{font-size:8px;color:#8fa3c0;line-height:1.65;margin-top:7px;padding-top:6px;
+ border-top:1px solid var(--line)}
+.ph{font-size:8px;color:var(--dim);letter-spacing:1.6px;padding:7px 6px 5px;text-transform:uppercase;
+ border-top:1px solid var(--line);margin-top:5px;display:flex;justify-content:space-between;align-items:center}
+.ph:first-child{border:0;margin-top:0}
+.ph i{font-style:normal;letter-spacing:0;color:var(--accent2);font-size:8px}
+.nav{display:flex;align-items:center;gap:7px;width:100%;padding:5px 7px;border-radius:7px;border:1px solid transparent;
+ background:transparent;color:var(--txt);cursor:pointer;text-align:left;font-family:inherit;font-size:11px;transition:.15s}
+.nav:hover{background:rgba(102,217,255,.09);border-color:var(--line)}
+.nav.on{background:rgba(102,217,255,.15);border-color:var(--line2)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 8px currentColor;background:currentColor}
+.ntext{flex:1;min-width:0}
+.nav small{display:block;font-size:8px;color:var(--dim);margin-top:1px;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav b{font-weight:500}
+.nav .cnt{flex:none;font-size:9px;color:#9fc5ea;background:rgba(120,170,230,.12);
+ border-radius:8px;padding:1px 5px;font-variant-numeric:tabular-nums}
+.nav .cnt.zero{color:#6f829e;background:rgba(120,170,230,.06)}
+.nav.belt .dot{border-radius:2px;width:9px;height:9px}
+
+/* 右侧信息卡 */
+#right{position:fixed;right:12px;top:50%;transform:translateY(-50%);z-index:20;width:252px;
+ max-height:calc(100vh - 210px);overflow:auto;padding:13px;scrollbar-width:thin;scrollbar-color:rgba(120,170,230,.3) transparent}
+#right::-webkit-scrollbar{width:4px}#right::-webkit-scrollbar-thumb{background:rgba(120,170,230,.3);border-radius:4px}
+#infoHead{display:flex;align-items:center;gap:9px;margin-bottom:9px}
+#infoIcon{width:36px;height:36px;border-radius:50%;flex:none;background:#333;box-shadow:0 0 16px currentColor;background-size:cover;background-position:center}
+#infoName{font-size:16px;letter-spacing:.6px}#infoEn{font-size:8px;color:var(--dim);letter-spacing:1.2px;margin-top:2px}
+#infoTag{display:inline-block;font-size:9px;padding:2px 7px;border-radius:10px;border:1px solid var(--line2);color:var(--accent);margin-bottom:8px}
+#infoDesc{font-size:10px;line-height:1.7;color:#b9cbe3;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.cell{background:rgba(255,255,255,.035);border:1px solid rgba(120,170,230,.1);border-radius:6px;padding:5px 6px}
+.cell small{display:block;font-size:8px;color:var(--dim);margin-bottom:2px}
+.cell b{font-size:10px;font-weight:500;font-variant-numeric:tabular-nums;color:#dbe9fb}
+.subHead{font-size:8px;color:var(--dim);letter-spacing:1.3px;border-top:1px solid var(--line);margin:11px 0 6px;padding-top:9px;display:flex;justify-content:space-between}
+.moonItem{display:flex;align-items:center;gap:6px;font-size:10px;padding:3px 5px;border-radius:5px;cursor:pointer;color:#b9cbe3;transition:.15s}
+.moonItem:hover{background:rgba(102,217,255,.1);color:#fff}
+.moonItem i{width:5px;height:5px;border-radius:50%;flex:none}
+.moonItem em{margin-left:auto;font-style:normal;color:#6f829e;font-size:8px}
+.note{font-size:8px;color:#6f829e;line-height:1.6;margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+
+/* 底部比例控制台 */
+#bottom{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:20;width:min(980px,calc(100vw - 24px));padding:10px 14px}
+#bottom .row{display:flex;align-items:center;gap:12px}
+#bottom .row+.row{margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}
+.slabel{font-size:9px;color:var(--dim);letter-spacing:1.2px;min-width:62px}
+.sl2{flex:1;display:flex;align-items:center;gap:9px;min-width:0}
+.sl2 label{font-size:9px;color:#b9cbe3;min-width:74px;white-space:nowrap}
+.sl2 input{flex:1;min-width:60px}
+.sl2 b{font-size:10px;color:var(--accent2);min-width:56px;text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+.presets{display:flex;gap:6px}
+/* 窄屏（手机竖屏）：两根比例滑杆各占一行，否则会被 flex 压成一条细线、标签压住滑杆。
+   标题与预设按钮提到第一行，滑杆依次往下排。 */
+@media (max-width:820px){
+  #bottom .row{flex-wrap:wrap;row-gap:7px}
+  #bottom .row>.slabel{order:-2;min-width:0;flex:0 0 auto}
+  #bottom .presets{order:-1;flex-wrap:wrap}
+  #bottom .sl2{flex:1 1 100%}
+  #bottom .sl2 label{min-width:80px}
+  #bottom .sl2 input{min-width:0}
+  #bottom .sl2 b{min-width:46px}
+}
+.toggles{display:flex;flex-wrap:wrap;gap:5px;flex:1}
+.toggle{font-size:9px;padding:4px 8px;border-radius:6px;border:1px solid var(--line);
+ background:rgba(255,255,255,.03);color:#9fb4d0;cursor:pointer;transition:.15s;white-space:nowrap}
+.toggle:hover{border-color:var(--line2)}
+.toggle.on{background:rgba(102,217,255,.15);border-color:var(--accent);color:#d5f2ff}
+.toggle i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;background:currentColor;vertical-align:1px}
+#hint{position:fixed;left:12px;bottom:12px;z-index:20;font-size:8px;color:#64789a;line-height:1.7;
+ background:rgba(4,9,18,.55);padding:7px 9px;border-radius:8px;border:1px solid rgba(120,170,230,.1);max-width:180px}
+#hint kbd{background:rgba(120,170,230,.14);border:1px solid var(--line);border-radius:3px;padding:0 3px;color:#a9c2e0}
+#badge{position:fixed;right:12px;bottom:12px;z-index:10;pointer-events:none;font-size:8px;color:#5c708e;text-align:right;line-height:1.55}
+#toast{position:fixed;top:104px;left:50%;transform:translateX(-50%) translateY(-12px);z-index:40;
+ padding:7px 15px;border-radius:9px;font-size:11px;background:rgba(12,24,42,.95);border:1px solid var(--line2);
+ opacity:0;pointer-events:none;transition:.3s}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#loading{position:fixed;inset:0;z-index:100;background:#03060d;display:flex;flex-direction:column;
+ align-items:center;justify-content:center;gap:15px;transition:opacity .7s}
+#loading h1{font-size:18px;letter-spacing:4px;font-weight:400;background:linear-gradient(90deg,#9fe6ff,#ffd79a);
+ -webkit-background-clip:text;background-clip:text;color:transparent}
+#loading p{font-size:10px;color:var(--dim);letter-spacing:.6px;text-align:center;line-height:1.8}
+.bar{width:240px;height:3px;background:rgba(120,170,230,.16);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#66d9ff,#ffc46b);transition:width .3s}
+@media(max-width:1200px){#left{display:none}#right{width:226px}#hint{display:none}}
+@media(max-width:820px){#right{display:none}#top{gap:6px;padding:6px 8px;top:6px}.brand,.datebox,.sep{display:none}
+ #scaleBar{top:52px;font-size:8px;gap:7px;padding:4px 8px}#scaleBar .hintline{display:none}
+ #bottom{bottom:6px;padding:7px}#bottom .row{flex-wrap:wrap;gap:7px}.slabel{display:none}#badge{display:none}}
+</style>
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="太阳系3D">
+<meta name="theme-color" content="#03060d">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" type="text/css" href="ios.css">
+<script type="text/javascript" src="ios-bridge.js"></script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="labels"></div>
+
+<div id="top" class="glass">
+  <div class="brand"><b>太阳系全要素 3D</b><span>Complete Solar System · 1:1 Scale</span></div>
+  <div class="datebox"><small>模拟日期 · J2000</small><b id="dateVal">—</b></div>
+  <div class="sep"></div>
+  <button class="btn" id="playBtn">❚❚ 暂停</button>
+  <div class="speed"><label>时间流速 <b id="speedVal">—</b></label><input type="range" id="speed" min="0" max="100" value="48"></div>
+  <div class="sep"></div>
+  <button class="btn" id="resetBtn" title="R">⟲ 全景</button>
+  <button class="btn" id="tourBtn" title="自动巡览主要天体">▶ 巡览</button>
+  <button class="btn" id="recBtn" title="录制并下载 WebM">● 录制</button>
+</div>
+
+<div id="scaleBar" class="glass">
+  <span class="mode vis" id="modeTag">观赏比例</span>
+  <span>轨道 <b id="sbOrbit">—</b></span>
+  <span>统一尺寸 <b id="sbSize">—</b></span>
+  <span>1 单位 = <b id="sbUnit">—</b></span>
+  <span class="hintline">1 像素 ≈ <b id="sbPx">—</b> ｜ 地球直径 ≈ <b id="sbEarth">—</b> 像素</span>
+</div>
+
+<div id="left" class="glass"><div id="statBox"></div><div id="navList"></div></div>
+
+<div id="right" class="glass">
+  <div id="infoHead"><div id="infoIcon"></div><div><div id="infoName">—</div><div id="infoEn">—</div></div></div>
+  <div id="infoTag">—</div>
+  <div id="infoDesc">—</div>
+  <div class="grid" id="infoGrid"></div>
+  <div id="moonSec"></div>
+  <div class="note" id="infoNote"></div>
+</div>
+
+<div id="bottom" class="glass">
+  <div class="row">
+    <span class="slabel">比例控制</span>
+    <div class="sl2"><label>轨道真实度</label><input type="range" id="orbitReal" min="0" max="100" value="0"><b id="orbitRealVal">0%</b></div>
+    <div class="sl2"><label title="所有天体共用同一个「单位/公里」系数，天体之间的尺寸比永远等于真实比；拉到 100% 即完全真实 1:1">星球统一比例</label><input type="range" id="sizeReal" min="0" max="100" value="0"><b id="sizeRealVal">0%</b></div>
+    <div class="presets">
+      <button class="btn" data-preset="vis">观赏</button>
+      <button class="btn" data-preset="half">半真实</button>
+      <button class="btn hot" data-preset="real">完全真实 1:1</button>
+    </div>
+  </div>
+  <div class="row">
+    <span class="slabel">显示族群</span>
+    <div class="toggles" id="toggles"></div>
+    <button class="btn" id="markerBtn" title="真实比例下用屏幕空间光点标出所有命名天体">定位光点</button>
+  </div>
+</div>
+
+<div id="hint"><kbd>拖拽</kbd> 旋转　<kbd>滚轮</kbd> 缩放　<kbd>双击</kbd> 聚焦<br><kbd>空格</kbd> 暂停　<kbd>R</kbd> 全景　<kbd>1</kbd> 观赏 / <kbd>2</kbd> 半真实 / <kbd>3</kbd> 1:1</div>
+<div id="badge">贴图：NASA/JPL · Galileo · Cassini · Voyager 2 · New Horizons · Dawn · OSIRIS-REx · 隼鸟2号 · Rosetta 实测全球拼图<br>矮行星与大型海外天体：无近距离实拍全球图，按官方光谱/测光色彩重建表面（不冒充实拍）；全部贴图已恢复局部纹理对比<br>形状：NASA Planetary Fact Sheet 实测扁率 + 探测器实测三轴外形 · 环系：实测径向环缝，展示倾角已压缩以便观察<br>尺寸：行星 / 矮行星 / 卫星 / 彗核共用一个 km→单位系数 K（R = 真实半径 × K，滑杆 0%→100% 时 K 从 ×93 收到 ×1），天体之间的尺寸比在任何位置都等于真实比；太阳半径另设显示上限（水星轨道的 34%），否则压缩轨道下会覆盖整个内行星区<br>色彩：太阳观测比例用 2K 影像原始橙红色（米粒组织与活动区清晰）、完全真实 1:1 还原 5,778 K 白平衡 · 金星为麦哲伦雷达重建地表 · 海王星 Irwin 2024 (MNRAS) 真彩重定标<br>统计：JPL SSD 2026-11-07 / MPC 2026-10-31 · 外观复核 2026-11-08（二次校正）· 轨道：J2000 近似根数</div>
+<div id="toast"></div>
+<div id="loading"><h1>正在构建全要素太阳系</h1><div class="bar"><i id="loadBar"></i></div>
+<p id="loadTxt">载入真实天体贴图与轨道数据…</p></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="textures.js"></script>
+<script src="astronomy.js"></script>
+<script src="full-data.js"></script>
+<script src="full-app.js"></script>
+
+<!-- ===== 深空天体层：默认开启，顶部可一键关闭 ===== -->
+<script src="deepsky-data.js"></script>
+<script src="deepsky-textures.js"></script>
+<script src="deep-sky.js"></script>
+<script src="galactic-scale.js"></script>
+<script src="deep-sky-ui.js"></script>
+</body>
+</html>
