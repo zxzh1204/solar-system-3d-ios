@@ -1,0 +1,49 @@
+name: 构建未签名 IPA（可再用 Sideloadly / AltStore 签名）
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: 检出工程
+        uses: actions/checkout@v4
+
+      - name: 还原压缩上传的大文件（textures.js）
+        run: |
+          cat SolarSystem3D/WebAssets/textures.js.wbz.part* > /tmp/textures.js.wbz
+          gunzip -c /tmp/textures.js.wbz > SolarSystem3D/WebAssets/textures.js
+          rm SolarSystem3D/WebAssets/textures.js.wbz.part*
+          ls -la SolarSystem3D/WebAssets/textures.js
+
+      - name: 选择 Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+      - name: 编译未签名 .app
+        run: |
+          xcodebuild \
+            -project SolarSystem3D.xcodeproj \
+            -target SolarSystem3D \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: 打包成 .ipa
+        run: |
+          rm -rf Payload SolarSystem3D-unsigned.ipa
+          mkdir -p Payload
+          cp -R "build/Build/Products/Release-iphoneos/SolarSystem3D.app" Payload/
+          zip -qry SolarSystem3D-unsigned.ipa Payload
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: SolarSystem3D-unsigned-ipa
+          path: SolarSystem3D-unsigned.ipa
+          retention-days: 14

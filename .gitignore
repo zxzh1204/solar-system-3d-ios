@@ -1,0 +1,5 @@
+build/
+Payload/
+*.ipa
+ExportOptions.plist
+.DS_Store

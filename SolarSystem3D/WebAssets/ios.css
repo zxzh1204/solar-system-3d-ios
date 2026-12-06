@@ -1,0 +1,258 @@
+/* iOS 版专用样式：Safari「添加到主屏幕」PWA 与 WKWebView 原生封装共用。
+   在窄屏把左右面板改成侧滑抽屉，并适配灵动岛/状态栏/Home 指示条安全区。 */
+@media (max-width: 900px) {
+  #left, #right {
+    display: block !important;
+    position: fixed !important;
+    top: auto !important;
+    bottom: calc(158px + env(safe-area-inset-bottom, 0px)) !important;
+    width: 84vw !important;
+    max-width: 330px !important;
+    max-height: 54vh !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    z-index: 60 !important;
+    opacity: 0;
+    pointer-events: none;
+    -webkit-overflow-scrolling: touch;
+    transition: transform .24s ease, opacity .24s ease;
+    padding: 10px !important;
+  }
+  #left  { left: 8px !important; right: auto !important; transform: translateX(-115%) !important; }
+  #right { right: 8px !important; left: auto !important; transform: translateX(115%) !important; }
+  #left.open, #right.open { transform: translateX(0) !important; opacity: 1; pointer-events: auto; }
+
+  .nav { padding: 9px 8px !important; font-size: 12px !important; }
+  .nav small { font-size: 9px !important; }
+  .ph { font-size: 9px !important; padding: 8px 6px 5px !important; }
+  .statGrid b { font-size: 11px !important; }
+  .infoRow, #infoGrid > div { font-size: 11px !important; }
+  .lbl { font-size: 9px !important; padding: 1px 5px !important; }
+  .lbl.moon { font-size: 8px !important; }
+
+  #top { top: calc(env(safe-area-inset-top, 0px) + 6px) !important; }
+  #bottom { bottom: calc(env(safe-area-inset-bottom, 0px) + 6px) !important; padding: 8px 10px !important; }
+  #bottom .btn, #top .btn { min-height: 32px; font-size: 11px !important; }
+  .presets .btn { font-size: 10px !important; padding: 4px 7px !important; }
+  .toggle { min-height: 30px; display: inline-flex; align-items: center; }
+  input[type=range] { min-height: 22px; }
+  input[type=range]::-webkit-slider-thumb { width: 18px; height: 18px; }
+  #badge, #hint { display: none !important; }
+
+  #scene, canvas { touch-action: none !important; }
+  html, body { overscroll-behavior: none !important; -webkit-user-select: none; user-select: none; }
+
+  /* 关键修复：侧滑抽屉（z-index 60）打开后会盖住底部控制台，导致“比例控制/显示族群”
+     整排按钮看得见却点不动。把底部控制台提到抽屉之上，并给手指操作补上必要属性。 */
+  #bottom { z-index: 72 !important; }
+  #top { z-index: 72 !important; }
+  #left, #right { max-height: min(54vh, calc(100vh - 300px)) !important; }
+  .btn, .nav, .toggle, .presets button, input[type=range] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none;
+  }
+}
+
+/* iOS 右上角悬浮工具条：替代安卓原生层的 ☰ / ⓘ / ⋮ 按钮 */
+#iosBar {
+  position: fixed;
+  z-index: 70;
+  right: calc(env(safe-area-inset-right, 0px) + 8px);
+  top: calc(env(safe-area-inset-top, 0px) + 84px);
+  display: flex;
+  gap: 6px;
+  padding: 0;
+  pointer-events: auto;
+}
+#iosBar button {
+  width: 34px; height: 34px;
+  border-radius: 17px;
+  border: 1px solid rgba(102, 217, 255, .55);
+  background: rgba(10, 26, 48, .78);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #dff4ff;
+  font-size: 16px;
+  line-height: 1;
+  font-family: -apple-system, "PingFang SC", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+#iosBar button:active { background: rgba(30, 76, 120, .9); }
+
+/* 使用帮助弹层（不用 alert，WKWebView 默认不显示 JS alert） */
+#iosModal {
+  position: fixed; inset: 0; z-index: 90;
+  background: rgba(2, 6, 14, .72);
+  display: none;
+  align-items: center; justify-content: center;
+  padding: 22px;
+}
+#iosModal.on { display: flex; }
+#iosModal .card {
+  width: 100%; max-width: 360px;
+  max-height: 76vh; overflow-y: auto;
+  border-radius: 16px;
+  border: 1px solid rgba(120, 170, 230, .3);
+  background: rgba(9, 17, 31, .96);
+  color: #e6eefb;
+  padding: 18px 18px 14px;
+  font: 12px/1.75 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-overflow-scrolling: touch;
+}
+#iosModal .card h3 { font-size: 15px; color: #9fe6ff; margin-bottom: 10px; }
+#iosModal .card b { color: #ffd79a; font-weight: 600; }
+#iosModal .card .close {
+  display: block; width: 100%; margin-top: 14px;
+  min-height: 36px; border-radius: 10px;
+  border: 1px solid rgba(102, 217, 255, .5);
+  background: rgba(20, 48, 82, .9); color: #dff4ff; font-size: 13px;
+
+  /* 顶部工具条在 360px 竖屏会被裁掉两端：改为限宽 + 横向滑动，子项不换行不压缩 */
+  #top{
+    max-width: calc(100vw - 16px) !important;
+    overflow-x: auto !important; overflow-y: hidden !important;
+    flex-wrap: nowrap !important; -webkit-overflow-scrolling: touch;
+  }
+  #top > * { flex: 0 0 auto; }
+  #scaleBar{
+    max-width: calc(100vw - 16px) !important;
+    overflow-x: auto !important; overflow-y: hidden !important;
+    flex-wrap: nowrap !important; -webkit-overflow-scrolling: touch;
+  }
+  #scaleBar > span, #scaleBar > b { flex: 0 0 auto; white-space: nowrap; }
+  #top::-webkit-scrollbar, #scaleBar::-webkit-scrollbar { display: none; }
+
+  /* 点击 3D 空白处自动收起顶部/底部工具条；「常驻」模式下永不移除 */
+  #top, #scaleBar, #bottom { transition: opacity .22s ease, transform .22s ease; }
+  body.ui-hidden #top, body.ui-hidden #scaleBar {
+    opacity: 0 !important; pointer-events: none !important;
+  }
+  body.ui-hidden #bottom {
+    opacity: 0 !important; pointer-events: none !important;
+    transform: translateX(-50%) translateY(20px) !important;
+  }
+}
+
+  /* 超窄屏（竖屏手机）：顶部按钮换两行全显示，避免藏在横向滚动里 */
+  @media (max-width: 430px) {
+    #top {
+      flex-wrap: wrap !important;
+      row-gap: 5px !important;
+      width: calc(100vw - 16px) !important;
+      justify-content: center !important;
+      overflow: visible !important;
+    }
+    #top > * { flex: 0 0 auto; }
+    #scaleBar { top: 108px !important; }
+  }
+
+  @media (max-width: 430px) {
+    /* 竖屏底部控制台过高（约占 40% 屏），压缩间距与字号，让出画面 */
+    #bottom { padding: 6px 8px !important; }
+    #bottom .btn { font-size: 10px !important; padding: 4px 6px !important; min-height: 28px !important; }
+    .presets .btn { font-size: 9.5px !important; padding: 3px 5px !important; }
+    .toggle { min-height: 26px !important; font-size: 10px !important; }
+    #bottom .row { gap: 6px !important; }
+  }
+
+  @media (max-width: 430px) {
+    /* 深空天体信息卡原本固定在 left:306px，手机上会跑到屏幕外 */
+    .ds-card {
+      left: 62px !important; right: 8px !important; width: auto !important;
+      top: 162px !important; max-height: 36vh; overflow-y: auto;
+      font-size: 11px !important; padding: 11px 12px !important;
+      -webkit-overflow-scrolling: touch;
+    }
+    body.ui-hidden .ds-card { top: 10px !important; left: 62px !important; max-height: 52vh; }
+  }
+
+
+/* ===== 顶层兜底：工具栏收起（必须独立成块，放进别的规则里会被解析器丢弃） ===== */
+@media (max-width: 900px) {
+  body.ui-hidden #top,
+  body.ui-hidden #scaleBar {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+  body.ui-hidden #bottom {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transform: translateX(-50%) translateY(20px) !important;
+  }
+}
+
+/* 收起时 iOS 右上角悬浮圆按钮一起淡出，真正沉浸 */
+@media (max-width: 900px) {
+  body.ui-hidden #iosBar {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+  #iosBar { transition: opacity .22s ease; }
+}
+
+/* ===== 左侧「深空 / 常驻」按钮列：不再压在行星列表上 =====
+   抽屉展开时整组淡出滑走；宽屏有常驻侧栏时贴到侧栏右侧（JS 负责定位）。 */
+#sideCol {
+  transition: left .22s ease, opacity .18s ease, transform .18s ease;
+}
+#sideCol.is-off {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translateY(-50%) translateX(-120%) !important;
+}
+
+/* 深空内容开关（左侧悬浮按钮 / 右上圆按钮）的开启态 */
+#sideCol #dsSwitch { transition: border-color .2s, color .2s; }
+#sideCol #dsSwitch.on {
+  border-color: rgba(124,224,168,.62) !important;
+  color: #b9f0d2 !important;
+}
+#iosDsBtn.on {
+  border-color: rgba(124,224,168,.55) !important;
+  color: #b9f0d2 !important;
+}
+
+/* ===== iPad 横屏等宽屏：常驻侧栏可被 ☰ / ⓘ 收起 =====
+   基础 transform 带 translateY(-50%) 居中，收起时必须保留，否则会跳到顶部。 */
+@media (min-width: 901px) {
+  #left, #right { transition: transform .26s ease, opacity .26s ease; }
+  #right.closed {
+    transform: translateY(-50%) translateX(118%) !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+}
+@media (min-width: 1201px) {
+  #left.closed {
+    transform: translateY(-50%) translateX(-118%) !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+}
+/* 901–1200 区间左栏原网页是隐藏的，这里作为抽屉补充弹出 */
+@media (min-width: 901px) and (max-width: 1200px) {
+  #left {
+    display: block !important;
+    position: fixed !important;
+    top: 50% !important;
+    bottom: auto !important;
+    left: 8px !important;
+    right: auto !important;
+    width: 300px !important;
+    max-height: 76vh !important;
+    overflow-y: auto !important;
+    z-index: 60 !important;
+    padding: 10px !important;
+    transform: translateY(-50%) translateX(-118%) !important;
+    opacity: 0;
+    pointer-events: none;
+    transition: transform .24s ease, opacity .24s ease;
+    -webkit-overflow-scrolling: touch;
+  }
+  #left.open {
+    transform: translateY(-50%) translateX(0) !important;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
