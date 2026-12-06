@@ -1,0 +1,25 @@
+name: restore-textures
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Restore textures.js from gzip parts
+        run: |
+          cat SolarSystem3D/WebAssets/textures.js.wbz.part0 SolarSystem3D/WebAssets/textures.js.wbz.part1 SolarSystem3D/WebAssets/textures.js.wbz.part2 | gunzip > /tmp/textures.js
+          ls -la /tmp/textures.js
+      - name: Commit into gh-pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch origin gh-pages
+          git checkout gh-pages
+          cp /tmp/textures.js textures.js
+          git add textures.js
+          git commit -m "restore textures.js into gh-pages"
+          git push origin gh-pages
