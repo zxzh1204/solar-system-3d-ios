@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <link rel="icon" href="data:,">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="太阳系3D">
+<meta name="theme-color" content="#03060d">
 <title>太阳系全要素 3D 运行图 · 含真实 1:1 比例模式</title>
 <style>
 :root{
@@ -153,6 +157,25 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
  padding:7px 15px;border-radius:9px;font-size:11px;background:rgba(12,24,42,.95);border:1px solid var(--line2);
  opacity:0;pointer-events:none;transition:.3s}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+/* 离线按钮与进度面板 */
+#offBtn{position:fixed;top:12px;right:12px;z-index:45;display:flex;align-items:center;gap:6px;
+ padding:7px 12px;border-radius:9px;font-size:11px;cursor:pointer;font-family:inherit;
+ background:rgba(12,24,42,.92);border:1px solid var(--line2);color:var(--txt);transition:.2s;
+ backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#offBtn:hover{background:rgba(102,217,255,.16);border-color:var(--accent)}
+#offBtn.ready{color:#c9f2ff;border-color:var(--ok);background:rgba(124,224,168,.16)}
+#offBtn.busy{opacity:.75;cursor:wait}
+#offBtn .odot{width:7px;height:7px;border-radius:50%;background:var(--warn);box-shadow:0 0 6px var(--warn)}
+#offBtn.ready .odot{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+#offPanel{position:fixed;top:58px;right:12px;z-index:45;width:250px;display:none;
+ padding:12px 14px;border-radius:11px;background:rgba(12,24,42,.96);border:1px solid var(--line2);
+ box-shadow:0 8px 40px rgba(0,0,0,.6);font-size:10px;color:var(--dim);line-height:1.7}
+#offPanel.show{display:block}
+#offPanel b{color:var(--txt)}
+#offBarWrap{height:5px;border-radius:3px;background:rgba(120,170,230,.16);margin:8px 0 6px;overflow:hidden}
+#offBar{height:100%;width:0%;border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--ok));transition:width .2s}
+#offMsg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:9px;color:#7f96b5}
+#offHint{font-size:9px;color:#6d84a4;margin-top:6px}
 #loading{position:fixed;inset:0;z-index:100;background:#03060d;display:flex;flex-direction:column;
  align-items:center;justify-content:center;gap:15px;transition:opacity .7s}
 #loading h1{font-size:18px;letter-spacing:4px;font-weight:400;background:linear-gradient(90deg,#9fe6ff,#ffd79a);
@@ -230,6 +253,13 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 
 <div id="hint"><kbd>拖拽</kbd> 旋转　<kbd>滚轮</kbd> 缩放　<kbd>双击</kbd> 聚焦<br><kbd>空格</kbd> 暂停　<kbd>R</kbd> 全景　<kbd>1</kbd> 观赏 / <kbd>2</kbd> 半真实 / <kbd>3</kbd> 1:1</div>
 <div id="badge">贴图：NASA/JPL · Galileo · Cassini · Voyager 2 · New Horizons · Dawn · OSIRIS-REx · 隼鸟2号 · Rosetta 实测全球拼图<br>矮行星与大型海外天体：无近距离实拍全球图，按官方光谱/测光色彩重建表面（不冒充实拍）；全部贴图已恢复局部纹理对比<br>形状：NASA Planetary Fact Sheet 实测扁率 + 探测器实测三轴外形 · 环系：实测径向环缝，展示倾角已压缩以便观察<br>尺寸：行星 / 矮行星 / 卫星 / 彗核共用一个 km→单位系数 K（R = 真实半径 × K，滑杆 0%→100% 时 K 从 ×93 收到 ×1），天体之间的尺寸比在任何位置都等于真实比；太阳半径另设显示上限（水星轨道的 34%），否则压缩轨道下会覆盖整个内行星区<br>色彩：太阳观测比例用 2K 影像原始橙红色（米粒组织与活动区清晰）、完全真实 1:1 还原 5,778 K 白平衡 · 金星为麦哲伦雷达重建地表 · 海王星 Irwin 2024 (MNRAS) 真彩重定标<br>统计：JPL SSD 2026-11-07 / MPC 2026-10-31 · 外观复核 2026-11-08（二次校正）· 轨道：J2000 近似根数</div>
+<button id="offBtn" title="下载完整资源到本地，之后断网也能打开"><span class="odot"></span><span id="offBtnTxt">离线使用</span></button>
+<div id="offPanel">
+  <div><b id="offTitle">离线缓存</b> <span id="offPct">0%</span></div>
+  <div id="offBarWrap"><div id="offBar"></div></div>
+  <div id="offMsg">准备中…</div>
+  <div id="offHint">缓存约 71MB，请保持网络畅通；完成后断网可用</div>
+</div>
 <div id="toast"></div>
 <div id="loading"><h1>正在构建全要素太阳系</h1><div class="bar"><i id="loadBar"></i></div>
 <p id="loadTxt">载入真实天体贴图与轨道数据…</p></div>
@@ -247,5 +277,84 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 <script src="deep-sky.js"></script>
 <script src="galactic-scale.js"></script>
 <script src="deep-sky-ui.js"></script>
+
+<!-- ===== 离线缓存控制 ===== -->
+<script>
+(function(){
+  var btn=document.getElementById('offBtn'), btnTxt=document.getElementById('offBtnTxt');
+  var panel=document.getElementById('offPanel'), bar=document.getElementById('offBar');
+  var pct=document.getElementById('offPct'), msg=document.getElementById('offMsg');
+  var title=document.getElementById('offTitle'), hint=document.getElementById('offHint');
+  var toastEl=document.getElementById('toast');
+  function toast(t){ if(!toastEl)return; toastEl.textContent=t; toastEl.classList.add('show');
+    clearTimeout(toast._t); toast._t=setTimeout(function(){toastEl.classList.remove('show')},2600); }
+  function setState(cls,txt){ btn.className=cls||''; btnTxt.textContent=txt; }
+
+  // 不支持或 HTTP 环境：按钮仍显示但禁用并提示
+  var ok=('serviceWorker' in navigator) && (location.protocol==='https:' || location.hostname==='localhost');
+  if(!ok){
+    btn.onclick=function(){ toast('离线功能需通过 https 链接打开'); };
+    hint.textContent='当前环境不支持离线缓存，请用 https 链接打开';
+    return;
+  }
+
+  var reg=null;
+  navigator.serviceWorker.register('sw.js',{scope:'./'}).then(function(r){
+    reg=r;
+    // 已缓存过则显示就绪
+    if(navigator.serviceWorker.controller) checkReady();
+    return navigator.serviceWorker.ready;
+  }).then(function(){ if(navigator.serviceWorker.controller) checkReady(); })
+    .catch(function(e){ console.warn('SW register failed',e); });
+
+  navigator.serviceWorker.addEventListener('controllerchange',checkReady);
+
+  function checkReady(){
+    if(!navigator.serviceWorker.controller) return;
+    caches.open('solar3d-v1.10.1').then(function(c){ return c.keys(); }).then(function(keys){
+      if(keys.length>10){ setState('ready','可离线使用'); }
+    }).catch(function(){});
+  }
+  checkReady();
+
+  navigator.serviceWorker.addEventListener('message',function(e){
+    var d=e.data||{};
+    if(d.type==='PROGRESS'){
+      panel.classList.add('show'); btn.classList.add('busy');
+      var p=Math.round(d.done/d.total*100);
+      bar.style.width=p+'%'; pct.textContent=p+'%';
+      title.textContent='正在缓存离线资源';
+      msg.textContent=(d.state==='fail'?'跳过 ':'下载 ')+(d.name||'').split('/').pop();
+      btnTxt.textContent=p+'%';
+    } else if(d.type==='DONE'){
+      var fail=d.fail||[];
+      bar.style.width='100%'; pct.textContent='100%';
+      if(fail.length===0){
+        title.textContent='✓ 离线缓存完成';
+        msg.textContent='全部 '+d.total+' 项资源已保存，断网也能打开';
+        setState('ready','可离线使用');
+        toast('离线缓存完成，以后断网也能打开');
+      } else {
+        title.textContent='⚠ 部分资源未缓存';
+        msg.textContent='失败 '+fail.length+' 项（'+fail[0].split('/').pop()+'…），可重试';
+        setState('','重试离线缓存');
+        toast('部分资源缓存失败，请重试或检查网络');
+      }
+      hint.textContent='提示：可添加到主屏幕，像 App 一样打开';
+      setTimeout(function(){ panel.classList.remove('show'); },6000);
+    }
+  });
+
+  btn.onclick=function(){
+    var ctrl=navigator.serviceWorker.controller;
+    if(!ctrl){ toast('离线服务正在启动，请稍后再点一次'); return; }
+    panel.classList.add('show'); btn.classList.add('busy');
+    bar.style.width='0%'; pct.textContent='0%';
+    title.textContent='正在缓存离线资源'; msg.textContent='准备中…';
+    btnTxt.textContent='0%';
+    ctrl.postMessage({type:'PRECACHE'});
+  };
+})();
+</script>
 </body>
 </html>
