@@ -1,0 +1,17 @@
+{
+  "name": "太阳系3D观测台 · 完整版",
+  "short_name": "太阳系3D",
+  "description": "全要素太阳系 3D 运行图，含深空天体、真实 1:1 比例模式，支持离线使用",
+  "lang": "zh-CN",
+  "start_url": "index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#03060d",
+  "theme_color": "#03060d",
+  "categories": ["education", "science"],
+  "icons": [
+    { "src": "apple-touch-icon.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "apple-touch-icon.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" }
+  ]
+}
